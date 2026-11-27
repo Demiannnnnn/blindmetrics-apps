@@ -125,6 +125,19 @@ conservative option that satisfies `.ai-context/` and report it under "Decisione
 - NEVER add code that collects anything not allowed by `constraints.md` (DP-*, ATT-*), runs hidden,
   or bypasses the worker's consent or the attendance rules.
 
+## 8b. Documentación viva y tests honestos
+
+- **(a) Documentación viva:** Toda tarea que cambie comportamiento, API, datos, configuración o despliegue
+  actualiza en la misma rama los documentos indicados en `docs/docs-map.tsv` y corre:
+  `docs/build-docs.sh` y `docs/check-drift.sh develop-AGENTS HEAD`.
+- **(b) Swagger/OpenAPI:** Sale de anotaciones del código, nunca a mano. Si el repo expone API HTTP, un test
+  falla si `docs/api/openapi.json` difiere del generado.
+- **(c) Tests honestos:** Los tests se escriben desde el requisito, no desde la implementación. No se modifican
+  ni borran tests existentes sin que la tarea lo exija explícitamente (y se justifica en el Reporte).
+  Prohibido `#[ignore]`, `.skip`, `.only` o relajar aserciones para que un test pase.
+- **(d) Informes en CI:** Los PDF y DOCX de los informes no se versionan (están en `.gitignore`). El workflow
+  `.github/workflows/docs.yml` los compila en cada merge a `develop-AGENTS` y los publica en la release `docs-latest`.
+
 ## 9. Definition of done
 
 A task is done **ONLY** if, from the repo root, all of these pass:

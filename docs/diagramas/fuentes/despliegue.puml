@@ -9,7 +9,7 @@ node "Equipo del Trabajador\n[macOS / Windows / Linux x86_64 o aarch64]" as work
   
   node "Sesión en Segundo Plano" as worker_daemon {
     artifact "Servicio Background\n[telemetry-agent]\n(Rust Binario Nativo)" as worker_svc_bin
-    database "SQLite Local (WAL)\n[queue.db]" as worker_sqlite
+    database "SQLite Local (WAL)\n[offline.db]\n(marks y offline_queue)" as worker_sqlite
   }
   
   node "Almacenamiento Seguro SO" as worker_sec {
