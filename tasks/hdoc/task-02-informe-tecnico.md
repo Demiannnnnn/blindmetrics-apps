@@ -3,7 +3,7 @@
 | Atributo | Detalle |
 |:--|:--|
 | **ID** | `HDOC-02` |
-| **Estado** | ⬜ pendiente |
+| **Estado** | ✅ terminada |
 | **Depende de** | HDOC-01 |
 | **Rama** | `dev/hdoc-02` |
 | **Prioridad** | P1 |
@@ -49,6 +49,25 @@ Repositorio: `blindmetrics-apps` (tipo: apps; API HTTP: no; interfaz de usuario:
 
 ## Reporte
 
-_(lo completa agy)_
-
-> **Trabajo previo (2026-11-23, interrumpido por cuota):** rama `wip/hdoc-02-old` (`git log -p develop-AGENTS..wip/hdoc-02-old`). Reutiliza lo que siga siendo correcto respecto del código actual; no lo copies a ciegas.
+- **Resumen:** Se redactaron, estructuraron y compilaron exitosamente los informes técnicos para humanos `informe-tecnico.tex` e `informe-diagramas.tex`, cumpliendo estrictamente con el estándar `.ai-context/docs-standard.md`. `informe-tecnico.pdf` cuenta con 33 páginas exhaustivas cubriendo stack con versiones exactas, módulos, modelos de datos locales (SQLite WAL), protocolos API e IPC, algoritmos numéricos de asistencia R38 y PIN Argon2id, seguridad, 615 pruebas automatizadas, CI/CD, operación, limitaciones y roadmap. `informe-diagramas.pdf` cuenta con 26 páginas analizando en detalle a página completa los 11 diagramas de arquitectura formal C4, UML 2.5 y secuencias criptográficas.
+- **Archivos:**
+  - `docs/informes/informe-tecnico/informe-tecnico.tex` (fuente LaTeX de 33 páginas compiladas en PDF y DOCX)
+  - `docs/informes/informe-diagramas/informe-diagramas.tex` (fuente LaTeX de 26 páginas compiladas en PDF y DOCX)
+  - `tasks/hdoc/task-02-informe-tecnico.md` (estado y reporte)
+- **Comandos:**
+  - `docs/build-docs.sh`: ✅ Compilación limpia de ambos informes a PDF (tectonic) y DOCX (pandoc).
+  - `docs/build-docs.sh --check`: ✅ Validación limpia de 11 diagramas al día y compilación de ambos informes.
+  - `docs/check-drift.sh develop-AGENTS HEAD`: ✅ OK: documentación al día respecto de develop-AGENTS..HEAD.
+  - `cargo fmt --all --check`: ✅ Formato de código en todo el workspace verificado.
+  - `cargo clippy --workspace --all-targets -- -D warnings`: ✅ 0 advertencias, compila limpio.
+  - `cargo test --workspace`: ✅ 434 tests aprobados (admin-client-core: 180, agent: 161 + 1 live-api, agent-ipc: 25, agent-ui-core: 15, telemetry-crypto-core: 52).
+  - `cd admin-client && npm test`: ✅ 134 tests aprobados.
+  - `cd worker-client && npm test`: ✅ 47 tests aprobados.
+  - Total de tests en el repositorio: 615 tests aprobados (434 Rust + 181 Node.js).
+- **Decisiones:**
+  - Se estructuraron los documentos siguiendo la clase común `raysac-informe.cls` y `pandoc-macros.tex` para soporte nativo y simétrico en PDF y DOCX.
+  - Se documentaron las 33 páginas de `informe-tecnico` con todos los requerimientos funcionales (`ATT-*`, `LEG-*`, `PROC-*`, `SEC-*`, `DP-*`, `BILL-*`, `PLAT-*`) y las especificaciones de la Resolución Exenta N° 38/2024 de la Dirección del Trabajo (R38).
+  - Cada uno de los 11 diagramas existentes en `docs/diagramas/fuentes/*.puml` fue incorporado a página completa en `informe-diagramas.pdf` con su tabla descriptiva de elementos, decisiones de arquitectura y guía paso a paso de lectura.
+  - Los archivos generados en disco `docs/informes/*/*.pdf` y `*.docx` no se versionan (quedan ignorados por `.gitignore` y son compilados por GitHub Actions en `.github/workflows/docs.yml` para su publicación en `docs-latest`).
+- **Pendientes / bloqueos:** Ninguno. Todos los criterios de aceptación de HDOC-02 se encuentran cumplidos.
+- **Desviaciones del contrato:** Ninguna.
