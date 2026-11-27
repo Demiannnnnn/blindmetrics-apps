@@ -71,14 +71,14 @@ El repositorio se encuentra en la **Etapa v3** (asistencia legal R38, app del tr
 Métricas de aseguramiento de calidad verificadas:
 - `cargo fmt --all --check` ✅
 - `cargo clippy --workspace --all-targets -- -D warnings` ✅ (cero advertencias)
-- `cargo test --workspace` ✅ (390 pruebas unitarias y de integración):
-  - `telemetry-crypto-core`: 51 pruebas
-  - `agent` (servicio en segundo plano): 155 pruebas
-  - `agent-ipc`: 21 pruebas
-  - `agent-ui-core`: 9 pruebas
-  - `admin-client-core`: 154 pruebas
+- `cargo test --workspace` ✅ (434 pruebas unitarias y de integración):
+  - `telemetry-crypto-core`: 52 pruebas
+  - `agent` (servicio en segundo plano): 162 pruebas
+  - `agent-ipc`: 25 pruebas
+  - `agent-ui-core`: 15 pruebas
+  - `admin-client-core`: 180 pruebas
 - `worker-client` UI: `npm test` ✅ (47 pruebas), `npm run build` ✅
-- `admin-client` UI: `npm test` ✅ (125 pruebas), `npm run build` ✅
+- `admin-client` UI: `npm test` ✅ (134 pruebas), `npm run build` ✅
 - `docs/build-docs.sh --check` ✅ (11 diagramas generados y consistentes)
 
 El estado detallado de cada componente y los hitos completados se encuentran en [`.ai-context/implementation-status.md`](.ai-context/implementation-status.md) y en el [Plan Maestro de Tareas](tasks/README.md).

@@ -253,7 +253,7 @@ secundario del trabajador, portal de fiscalización).
 
 | ID | Tarea | Depende de | Estado |
 |:--|:--|:--|:--|
-| [DOCOPS-01](hdoc/task-00-docs-como-codigo.md) | Docs como código: compilación en CI, mapa de deriva y auditoría de vigencia | HDOC-01 | 🟡 |
+| [DOCOPS-01](hdoc/task-00-docs-como-codigo.md) | Docs como código: compilación en CI, mapa de deriva y auditoría de vigencia | HDOC-01 | ✅ |
 | [HDOC-01](hdoc/task-01-estructura-diagramas-readme.md) | Estructura de docs para humanos, diagramas y README robusto | — | ✅ |
 | [HDOC-02](hdoc/task-02-informe-tecnico.md) | Informe técnico e informe de diagramas | HDOC-01 | ⬜ |
 | [HDOC-03](hdoc/task-03-legal-seguridad.md) | Informe legal e informe de seguridad | HDOC-01 | ⬜ |
