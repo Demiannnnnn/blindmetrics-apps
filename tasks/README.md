@@ -249,11 +249,13 @@ secundario del trabajador, portal de fiscalización).
 | 7 — `--headless` sin bandeja | AGENT-10 (se elimina; sin bandeja no hay telemetría) |
 
 
-## Documentación para humanos (estándar del ecosistema, 2026-11-22)
+## Documentación para humanos y aseguramiento de calidad (2026-11-27)
 
 | ID | Tarea | Depende de | Estado |
 |:--|:--|:--|:--|
+| [DOCOPS-01](hdoc/task-00-docs-como-codigo.md) | Docs como código: compilación en CI, mapa de deriva y auditoría de vigencia | HDOC-01 | ✅ |
 | [HDOC-01](hdoc/task-01-estructura-diagramas-readme.md) | Estructura de docs para humanos, diagramas y README robusto | — | ✅ |
 | [HDOC-02](hdoc/task-02-informe-tecnico.md) | Informe técnico e informe de diagramas | HDOC-01 | ⬜ |
 | [HDOC-03](hdoc/task-03-legal-seguridad.md) | Informe legal e informe de seguridad | HDOC-01 | ⬜ |
 | [HDOC-04](hdoc/task-04-despliegue-pruebas-usuario.md) | Despliegue/integración, pruebas y manual de usuario | HDOC-01 | ⬜ |
+| [QA-01](qa/task-01-mutation-testing.md) | Pruebas de mutación (cargo-mutants) y tests honestos | DOCOPS-01 | ⬜ |

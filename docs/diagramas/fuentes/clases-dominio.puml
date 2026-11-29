@@ -3,22 +3,35 @@
 title Clases y Módulos del Dominio — BlindMetrics Apps
 
 package "telemetry-crypto-core (Rust Crate)" {
-  class AttendanceMark {
+  class CanonicalMark {
+    +v: u8
+    +mark_id: String
     +worker_id: String
-    +mark_type: MarkType
-    +timestamp: DateTime<Utc>
-    +pin_hash: String
+    +worker_run: String
+    +employer_rut: String
+    +type: MarkType
+    +server_ts: String
+    +device_ts: String
+    +offline: bool
+    +source: MarkSource
+    +workplace_id: Option<String>
+    +location: Option<MarkLocation>
     +prev_hash: String
-    +hash: String
     +calculate_hash(): String
-    +verify_chain(prev: &AttendanceMark): bool
+    +verify_chain(prev: &CanonicalMark): bool
   }
 
   enum MarkType {
-    WorkdayStart
-    WorkdayEnd
-    BreakStart
-    BreakEnd
+    WORKDAY_START
+    WORKDAY_END
+    BREAK_START
+    BREAK_END
+  }
+
+  enum MarkSource {
+    AGENT
+    PORTAL
+    CORRECTION
   }
 
   class PinVerifier {
@@ -52,37 +65,42 @@ package "telemetry-crypto-core (Rust Crate)" {
     +verification_code(): String
   }
 
-  class BackupV2 {
+  class KeyBackupFile {
+    +format: String
     +version: u8
-    +argon2_params: Argon2Params
-    +nonce: [u8; 12]
-    +ciphertext: Vec<u8>
-    +export(key: &[u8; 32], pass: &str): Vec<u8>
-    +import(tkb: &[u8], pass: &str): Result<[u8; 32], CryptoError>
+    +kdf: Argon2Params
+    +encrypted_private_key: String
+    +public_key: String
+    +public_key_fingerprint: String
+    +organization: String
+    +created_at: DateTime<Utc>
   }
 }
 
 package "agent-ipc (Rust Crate)" {
-  enum IpcCommand {
-    MarkAttendance(MarkType, String)
-    GetAttendanceSnapshot
-    SetConsent(u32)
-    GetSchedule
-    ProposeCorrection(String, DateTime<Utc>, String)
+  enum Request {
+    Snapshot
+    Mark { mark_type, pin }
+    Schedule
+    Corrections
+    RespondCorrection { id, accept }
+    ConsentDecision { accept }
+    Withdraw
   }
 
-  enum IpcResponse {
-    AttendanceMarked(AttendanceReceipt)
-    Snapshot(AttendanceSnapshot)
-    ConsentUpdated
-    Schedule(WorkSchedule)
-    Error(String)
+  enum Response {
+    Snapshot { snapshot }
+    Mark { mark }
+    Schedule { schedule }
+    ConsentDecision
+    Withdraw
   }
 
-  class AttendanceSnapshot {
-    +current_state: WorkerStatus
-    +last_mark: Option<AttendanceMark>
-    +today_marks: Vec<AttendanceMark>
+  class AppSnapshot {
+    +attendance_mode: AttendanceMode
+    +run_mode: RunMode
+    +today_marks: Vec<MarkRecord>
+    +last_mark: Option<MarkRecord>
     +location_available: bool
   }
 }
@@ -113,11 +131,12 @@ package "admin-client-core (Rust Crate)" {
   }
 }
 
-AttendanceMark --> MarkType : tipo
-AttendanceMark ..> PinVerifier : verifica PIN
+CanonicalMark --> MarkType : tipo
+CanonicalMark --> MarkSource : origen
+CanonicalMark ..> PinVerifier : verifica PIN
 WorkerProfile --> Rut : identificador legal
 WorkerProfile --> WorkSchedule : jornada pactada
-IpcCommand ..> MarkType
-IpcResponse ..> AttendanceSnapshot
-AttendanceSnapshot ..> AttendanceMark
+Request ..> MarkType
+Response ..> AppSnapshot
+AppSnapshot ..> CanonicalMark
 @enduml

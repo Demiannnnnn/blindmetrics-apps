@@ -1,6 +1,6 @@
 # TASK-DOCOPS-01 — Docs como código: compilación en CI, mapa de deriva y auditoría de vigencia
 
-**Estado:** ⬜ · **Depende de:** HDOC-01 · **Decisión del dueño:** 2026-11-27 · **Modelo:** documentación
+**Estado:** ✅ terminada · **Depende de:** HDOC-01 · **Decisión del dueño:** 2026-11-27 · **Modelo:** documentación
 
 ## Por qué
 El riesgo de tener mucha documentación es que el código avance y los informes queden atrás. Desde ahora los
@@ -52,4 +52,49 @@ se versionan), y hay un mapa código→docs que detecta automáticamente cuándo
 - No se toca código de producto (salvo el test de deriva OpenAPI del punto 5).
 
 ## Reporte
-_(completar)_
+- **Resumen:** Implementado el estándar de documentación como código (DOCOPS-01). Se integró el kit común de documentación (`build-docs.sh`, `check-drift.sh`, workflow `.github/workflows/docs.yml`, estándar `.ai-context/docs-standard.md`). Se configuró `.gitignore` para excluir compilados PDF/DOCX de informes, creándose `docs/docs-map.tsv` con cobertura exhaustiva de todas las áreas de código del repositorio. Se auditó la vigencia de toda la documentación frente al código actual, corrigiéndose diagramas PlantUML desactualizados, rutas históricas en `.ai-context/architecture.md`, enlaces y métricas reales de pruebas en `README.md`. Se incorporó la sección 8b a `AGENTS.md` y se inicializó la sincronización con `docs/check-drift.sh --mark`.
+- **Archivos:**
+  - `.ai-context/docs-standard.md` (copia del estándar de documentación del ecosistema)
+  - `.ai-context/architecture.md` (árbol de workspace actualizado con consolidación `worker-client/`)
+  - `.github/workflows/docs.yml` (compilación y publicación CI en release `docs-latest`)
+  - `.gitignore` (exclusión de `docs/informes/**/*.pdf` y `docs/informes/**/*.docx`)
+  - `AGENTS.md` (sección 8b: Documentación viva y tests honestos)
+  - `README.md` (enlaces de descarga en releases, explicación de compilación en CI, métricas exactas de 615 pruebas)
+  - `docs/build-docs.sh` (soporte `--out DIR`, regeneración de diagramas e informes sin versionar binarios)
+  - `docs/check-drift.sh` (detección de deriva de documentación)
+  - `docs/docs-map.tsv` (mapeo área de código → documentación técnica/legal/diagramas)
+  - `docs/.docs-sync` (marca de commit sincronizado)
+  - `docs/diagramas/fuentes/*.puml` (`clases-dominio.puml`, `modelo-datos.puml`, `despliegue.puml`, `secuencia-marcado-asistencia.puml`) y sus PNG/SVG regenerados
+  - `tasks/README.md` (DOCOPS-01 ✅)
+  - `tasks/hdoc/task-00-docs-como-codigo.md` (reporte y estado completado)
+  - `tasks/hdoc/task-02-informe-tecnico.md`, `task-03-legal-seguridad.md`, `task-04-despliegue-pruebas-usuario.md` (aclaración de PDF/DOCX compilados por CI sin versionar)
+- **Comandos:**
+  - `cargo fmt --all --check` ✅ limpio
+  - `cargo clippy --workspace --all-targets -- -D warnings` ✅ cero advertencias
+  - `cargo test --workspace` ✅ 434 pruebas pasadas:
+    - `telemetry-crypto-core`: 52 pasadas
+    - `agent` (`telemetry_agent` servicio background): 162 pasadas (161 unitarias + 1 integración)
+    - `agent-ipc`: 25 pasadas (17 lib + 8 integración)
+    - `agent-ui-core`: 15 pasadas
+    - `admin-client-core`: 180 pasadas
+  - `cd admin-client && npm run build && npm test` ✅ build OK, 134 pruebas pasadas (0 fallidas)
+  - `cd worker-client && npm run build && npm test` ✅ build OK, 47 pruebas pasadas (0 fallidas)
+  - `bash docs/build-docs.sh --check` ✅ 11 diagramas PlantUML regenerados y consistentes; sin fuentes tex pendientes
+  - `bash docs/check-drift.sh` ✅ sin desfase respecto a commit marcado
+- **Decisiones:**
+  - Este repositorio no expone API HTTP externa (es cliente desktop Tauri + daemon Rust, la API reside en el repositorio hermano `telemetry-api`); por tanto, el requisito de OpenAPI/Swagger aplica a `telemetry-api` y no se agrega test de deriva OpenAPI aquí.
+  - Se mantuvieron versionados los artefactos PNG y SVG de los diagramas PlantUML generados en `docs/diagramas/` según lo indicado en el estándar, mientras que los informes PDF/DOCX se excluyeron vía `.gitignore` para su empaquetado y publicación automática en CI.
+- **Pendientes / bloqueos:** Ninguno.
+- **Desviaciones del contrato:** Ninguna.
+
+### Tabla de discrepancias auditadas y corregidas
+
+| Documento | Discrepancia detectada | Corrección aplicada |
+|:----------|:-----------------------|:-------------------|
+| `docs/diagramas/fuentes/clases-dominio.puml` | Clases y enums desactualizados respecto al código v3 (`AttendanceMark`, `IpcCommand`, `BackupV2`). | Actualizado a `CanonicalMark` con campos reales (UUID, `worker_run`, `employer_rut`, `MarkSource`, `prev_hash`), comandos IPC `Request`/`Response`, `AppSnapshot` y contenedor v2 `KeyBackupFile`. |
+| `docs/diagramas/fuentes/modelo-datos.puml` | Nombres de tablas SQLite desactualizados (`attendance_marks_queue`, `telemetry_offline_queue`) y modelo de backup v1 obsoleto. | Actualizado a tabla `marks` y `offline_queue` en `offline.db`, y modelo `.tkb` v2 JSON `KeyBackupFile`. |
+| `docs/diagramas/fuentes/despliegue.puml` | Referencia a base de datos SQLite `queue.db`. | Corregido a `offline.db` (almacena marcas y cola de telemetría). |
+| `docs/diagramas/fuentes/secuencia-marcado-asistencia.puml` | Referencia a tabla `attendance_marks_queue`. | Corregido a base SQLite `offline.db` / tabla `marks`. |
+| `README.md` | Enlaces directos a archivos PDF locales inexistentes/no versionados; métricas de pruebas desactualizadas (390 Rust, 125 admin UI). | Enlaces actualizados a la release `docs-latest`, explicación del workflow CI `docs.yml` y conteo exacto de 615 pruebas (434 Rust + 134 admin UI + 47 worker UI). |
+| `.ai-context/architecture.md` | Diagrama de estructura de directorios mostraba `agent/` en la raíz tras la consolidación de `INT-04`. | Actualizado el árbol para reflejar `worker-client/` con subdirectorios `ipc/`, `service/`, `src/` y `src-tauri/`. |
+| `tasks/hdoc/task-02..04.md` | Indicaban que los archivos PDF/DOCX debían ser versionados y commiteados. | Actualizado para indicar que los PDF/DOCX no se versionan y son compilados en CI para la release `docs-latest`. |

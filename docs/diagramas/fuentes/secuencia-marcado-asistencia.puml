@@ -6,7 +6,7 @@ actor "Trabajador" as user
 participant "Ventana Trabajador\n(agent-ui React)" as ui
 participant "Servicio Background\n(telemetry-agent)" as svc
 participant "telemetry-crypto-core" as crypto
-database "SQLite Local\n(attendance_marks_queue)" as db
+database "SQLite Local\n(offline.db / tabla marks)" as db
 participant "telemetry-api\n(Servidor)" as api
 
 user -> ui : 1. Pulsa botón "Marcar entrada/salida"

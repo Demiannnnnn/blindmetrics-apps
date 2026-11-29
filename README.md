@@ -71,14 +71,14 @@ El repositorio se encuentra en la **Etapa v3** (asistencia legal R38, app del tr
 Métricas de aseguramiento de calidad verificadas:
 - `cargo fmt --all --check` ✅
 - `cargo clippy --workspace --all-targets -- -D warnings` ✅ (cero advertencias)
-- `cargo test --workspace` ✅ (390 pruebas unitarias y de integración):
-  - `telemetry-crypto-core`: 51 pruebas
-  - `agent` (servicio en segundo plano): 155 pruebas
-  - `agent-ipc`: 21 pruebas
-  - `agent-ui-core`: 9 pruebas
-  - `admin-client-core`: 154 pruebas
-- `worker-client` UI: `npm test` ✅ (26 pruebas), `npm run build` ✅
-- `admin-client` UI: `npm test` ✅ (91 pruebas), `npm run build` ✅
+- `cargo test --workspace` ✅ (434 pruebas unitarias y de integración):
+  - `telemetry-crypto-core`: 52 pruebas
+  - `agent` (servicio en segundo plano): 162 pruebas
+  - `agent-ipc`: 25 pruebas
+  - `agent-ui-core`: 15 pruebas
+  - `admin-client-core`: 180 pruebas
+- `worker-client` UI: `npm test` ✅ (47 pruebas), `npm run build` ✅
+- `admin-client` UI: `npm test` ✅ (134 pruebas), `npm run build` ✅
 - `docs/build-docs.sh --check` ✅ (11 diagramas generados y consistentes)
 
 El estado detallado de cada componente y los hitos completados se encuentran en [`.ai-context/implementation-status.md`](.ai-context/implementation-status.md) y en el [Plan Maestro de Tareas](tasks/README.md).
@@ -332,17 +332,19 @@ blindmetrics-apps/
 
 ## Documentación técnica y legal
 
-Conforme al estándar del ecosistema (`.ai-context/docs-standard.md`), la documentación para personas se organiza en informes formales disponibles en formatos **PDF** y **DOCX** ya compilados y versionados:
+Conforme al estándar del ecosistema (`.ai-context/docs-standard.md`), la documentación para personas se organiza en informes formales disponibles en formatos **PDF** y **DOCX** compilados en CI y publicados en la release `docs-latest`:
 
 | Informe | Descripción del contenido | Formatos disponibles | Estado de generación |
 |:--------|:--------------------------|:---------------------|:---------------------|
-| **Informe Técnico** | Arquitectura profunda, stack con versiones exactas, algoritmos criptográficos, colas locales, IPC y rendimiento. | [PDF](docs/informes/informe-tecnico/informe-tecnico.pdf) · [DOCX](docs/informes/informe-tecnico/informe-tecnico.docx) | Tarea HDOC-02 |
-| **Informe de Diagramas** | Catálogo exhaustivo de diagramas a página completa (C4, casos de uso, secuencias críticas, estados y despliegue). | [PDF](docs/informes/informe-diagramas/informe-diagramas.pdf) · [DOCX](docs/informes/informe-diagramas/informe-diagramas.docx) | Tarea HDOC-02 |
-| **Informe Legal** | Matriz de cumplimiento normativo chileno (Código del Trabajo art. 33, Res. Ex. N°38/2024 DT, Ley 19.628 y Ley 21.719). | [PDF](docs/informes/informe-legal/informe-legal.pdf) · [DOCX](docs/informes/informe-legal/informe-legal.docx) | Tarea HDOC-03 |
-| **Informe de Seguridad** | Modelo de amenazas STRIDE, análisis de activos y superficies, criptografía de servidor ciego y ciclo de vida de claves. | [PDF](docs/informes/informe-seguridad/informe-seguridad.pdf) · [DOCX](docs/informes/informe-seguridad/informe-seguridad.docx) | Tarea HDOC-03 |
-| **Documento de Despliegue** | Guía de infraestructura, empaquetado multi-SO, firma de instaladores, gestión de variables y runbooks operativos. | [PDF](docs/informes/documento-despliegue/documento-despliegue.pdf) · [DOCX](docs/informes/documento-despliegue/documento-despliegue.docx) | Tarea HDOC-04 |
-| **Informe de Pruebas** | Estrategia de pruebas, pirámide de testing, matrices de cobertura y resultados de auditoría en Rust y TypeScript. | [PDF](docs/informes/informe-pruebas/informe-pruebas.pdf) · [DOCX](docs/informes/informe-pruebas/informe-pruebas.docx) | Tarea HDOC-04 |
-| **Manual de Usuario** | Guía práctica paso a paso por roles (Trabajador y Empleador) con recorridos visuales de uso y resolución de incidencias. | [PDF](docs/informes/manual-usuario/manual-usuario.pdf) · [DOCX](docs/informes/manual-usuario/manual-usuario.docx) | Tarea HDOC-04 |
+| **Informe Técnico** | Arquitectura profunda, stack con versiones exactas, algoritmos criptográficos, colas locales, IPC y rendimiento. | [PDF](https://github.com/Demiannnnnn/blindmetrics-apps/releases/download/docs-latest/informe-tecnico.pdf) · [DOCX](https://github.com/Demiannnnnn/blindmetrics-apps/releases/download/docs-latest/informe-tecnico.docx) | Tarea HDOC-02 |
+| **Informe de Diagramas** | Catálogo exhaustivo de diagramas a página completa (C4, casos de uso, secuencias críticas, estados y despliegue). | [PDF](https://github.com/Demiannnnnn/blindmetrics-apps/releases/download/docs-latest/informe-diagramas.pdf) · [DOCX](https://github.com/Demiannnnnn/blindmetrics-apps/releases/download/docs-latest/informe-diagramas.docx) | Tarea HDOC-02 |
+| **Informe Legal** | Matriz de cumplimiento normativo chileno (Código del Trabajo art. 33, Res. Ex. N°38/2024 DT, Ley 19.628 y Ley 21.719). | [PDF](https://github.com/Demiannnnnn/blindmetrics-apps/releases/download/docs-latest/informe-legal.pdf) · [DOCX](https://github.com/Demiannnnnn/blindmetrics-apps/releases/download/docs-latest/informe-legal.docx) | Tarea HDOC-03 |
+| **Informe de Seguridad** | Modelo de amenazas STRIDE, análisis de activos y superficies, criptografía de servidor ciego y ciclo de vida de claves. | [PDF](https://github.com/Demiannnnnn/blindmetrics-apps/releases/download/docs-latest/informe-seguridad.pdf) · [DOCX](https://github.com/Demiannnnnn/blindmetrics-apps/releases/download/docs-latest/informe-seguridad.docx) | Tarea HDOC-03 |
+| **Documento de Despliegue** | Guía de infraestructura, empaquetado multi-SO, firma de instaladores, gestión de variables y runbooks operativos. | [PDF](https://github.com/Demiannnnnn/blindmetrics-apps/releases/download/docs-latest/documento-despliegue.pdf) · [DOCX](https://github.com/Demiannnnnn/blindmetrics-apps/releases/download/docs-latest/documento-despliegue.docx) | Tarea HDOC-04 |
+| **Informe de Pruebas** | Estrategia de pruebas, pirámide de testing, matrices de cobertura y resultados de auditoría en Rust y TypeScript. | [PDF](https://github.com/Demiannnnnn/blindmetrics-apps/releases/download/docs-latest/informe-pruebas.pdf) · [DOCX](https://github.com/Demiannnnnn/blindmetrics-apps/releases/download/docs-latest/informe-pruebas.docx) | Tarea HDOC-04 |
+| **Manual de Usuario** | Guía práctica paso a paso por roles (Trabajador y Empleador) con recorridos visuales de uso y resolución de incidencias. | [PDF](https://github.com/Demiannnnnn/blindmetrics-apps/releases/download/docs-latest/manual-usuario.pdf) · [DOCX](https://github.com/Demiannnnnn/blindmetrics-apps/releases/download/docs-latest/manual-usuario.docx) | Tarea HDOC-04 |
+
+Los informes se compilan automáticamente en CI (`.github/workflows/docs.yml`) en cada merge a `develop-AGENTS` y se publican en la release `docs-latest`. Para generarlos localmente: `bash docs/build-docs.sh` (requiere `tectonic`, `pandoc` y `plantuml`). Los diagramas de arquitectura enlazan a sus fuentes vectoriales en [`docs/diagramas/svg/`](docs/diagramas/svg/) e imágenes en [`docs/diagramas/png/`](docs/diagramas/png/).
 
 ---
 

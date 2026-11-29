@@ -6,13 +6,19 @@
 #   docs/diagramas/fuentes/*.puml  ->  docs/diagramas/svg/*.svg  y  docs/diagramas/png/*.png
 #   docs/informes/<slug>/*.tex     ->  <slug>.pdf (tectonic)  y  <slug>.docx (pandoc)
 #
-# Uso:  build-docs.sh [--check] [--force] [-h|--help]
+# Política "docs como código" (dueño, 2026-11-27): los diagramas SVG/PNG SÍ se versionan (GitHub los
+# muestra en el README) y se verifican por hash; los PDF/DOCX NO se versionan (están en .gitignore):
+# el workflow .github/workflows/docs.yml los compila en cada merge a develop-AGENTS y los publica en
+# la release "docs-latest" (y como artefacto del run).
+#
+# Uso:  build-docs.sh [--check] [--force] [--out DIR] [-h|--help]
 #   (sin opciones)  genera sólo lo desactualizado y actualiza docs/.build-hashes
 #   --force         regenera todo aunque esté al día
+#   --out DIR       además copia todos los PDF/DOCX/SVG/PNG generados a DIR (uso en CI)
 #   --check         NO modifica docs/: regenera todo en un directorio temporal (comprueba que
 #                   compila y que los resultados son válidos) y falla (código 1) si algún
-#                   .svg/.png/.pdf/.docx versionado falta o está desactualizado respecto de
-#                   su fuente. La comparación es por hash de las fuentes (docs/.build-hashes),
+#                   .svg/.png versionado falta o está desactualizado respecto de su fuente, o
+#                   si algún informe .tex no compila. La comparación es por hash de las fuentes (docs/.build-hashes),
 #                   no por fecha, porque PDF/DOCX incluyen marcas de tiempo y los archivos
 #                   cambian de mtime al clonar con git.
 #
@@ -35,20 +41,24 @@ PLANTUML_DEFECTO="/Users/demian/Documents/Github/_sii/orch/bin/plantuml"
 
 CHECK=0
 FORCE=0
+OUT=""
 
 log()  { printf '%s\n' "$*"; }
 warn() { printf 'AVISO: %s\n' "$*" >&2; }
 die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
-usage() { sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,31p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
-for arg in "$@"; do
-  case "$arg" in
+while [ $# -gt 0 ]; do
+  case "$1" in
     --check)    CHECK=1 ;;
     --force)    FORCE=1 ;;
+    --out)      shift; [ $# -gt 0 ] || { printf 'ERROR: --out requiere un directorio\n' >&2; exit 2; }
+                mkdir -p "$1"; OUT="$(cd "$1" && pwd -P)" ;;
     -h|--help)  usage; exit 0 ;;
-    *) printf 'ERROR: opción desconocida: %s\n\n' "$arg" >&2; usage >&2; exit 2 ;;
+    *) printf 'ERROR: opción desconocida: %s\n\n' "$1" >&2; usage >&2; exit 2 ;;
   esac
+  shift
 done
 
 # ------------------------------------------------------------------ fuentes
@@ -291,22 +301,24 @@ compilar_docx() { # <dir> <slug> <salida.docx>
 
 etapa_informes() {
   [ ${#TEX_FILES[@]} -gt 0 ] || { log "[informes] sin fuentes en informes/*/*.tex"; return 0; }
-  local tex dir slug rel h obsoleto gen
+  local tex dir slug rel gen nuevo f
   for tex in "${TEX_FILES[@]}"; do
     dir="$(dirname "$tex")"
     slug="$(basename "$tex" .tex)"
     rel="informes/$(basename "$dir")/$slug"
-    h="$(hash_informe "$dir")"
-    obsoleto=0
-    desactualizado "$h" "$rel.pdf" "$rel.docx" && obsoleto=1
-    if [ "$obsoleto" -eq 1 ] && [ "$CHECK" -eq 1 ]; then
-      problema "DESACTUALIZADO $rel.tex: $MOTIVO"
+    # Los PDF/DOCX no se versionan: se regeneran si faltan, si alguna fuente es más nueva, o siempre
+    # con --force/--check/--out.
+    nuevo=0
+    if [ "$CHECK" -eq 0 ] && [ "$FORCE" -eq 0 ] && [ -z "$OUT" ] \
+       && [ -f "$dir/$slug.pdf" ] && [ -f "$dir/$slug.docx" ]; then
+      nuevo=1
+      for f in $(find "$dir" "$PLANTILLA" "$PNG_DIR" -type f ! -name '*.pdf' ! -name '*.docx' 2>/dev/null); do
+        if [ "$f" -nt "$dir/$slug.pdf" ]; then nuevo=0; break; fi
+      done
     fi
-    if [ "$obsoleto" -eq 0 ] && [ "$CHECK" -eq 0 ] && [ "$FORCE" -eq 0 ]; then
+    if [ "$nuevo" -eq 1 ]; then
       log "[informes] $rel al día"
       SALTADOS=$((SALTADOS + 1))
-      registrar "$rel.pdf" "$h"
-      registrar "$rel.docx" "$h"
       continue
     fi
     gen="$TMP/informes/$slug"
@@ -317,12 +329,11 @@ etapa_informes() {
     if [ "$CHECK" -eq 0 ]; then
       cp "$gen/$slug.pdf"  "$dir/$slug.pdf"
       cp "$gen/$slug.docx" "$dir/$slug.docx"
-      log "  + $rel.pdf  $rel.docx"
+      log "  + $rel.pdf  $rel.docx (no versionados)"
     else
       log "  ok (temporal) $rel"
     fi
-    registrar "$rel.pdf" "$h"
-    registrar "$rel.docx" "$h"
+    if [ -n "$OUT" ]; then cp "$gen/$slug.pdf" "$gen/$slug.docx" "$OUT/"; fi
     GENERADOS=$((GENERADOS + 1))
   done
 }
@@ -365,9 +376,24 @@ etapa_diagramas
 etapa_informes
 etapa_huerfanos
 
+if [ -n "$OUT" ]; then
+  mkdir -p "$OUT/diagramas"
+  for f in "$SVG_DIR"/*.svg "$PNG_DIR"/*.png; do [ -e "$f" ] && cp "$f" "$OUT/diagramas/"; done
+  log "[out] copiado a $OUT"
+fi
+
+# Los PDF/DOCX nunca deben quedar versionados.
+if git -C "$DOCS_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  VERSIONADOS="$(git -C "$DOCS_DIR" ls-files -- 'informes/*.pdf' 'informes/*.docx' 'informes/**/*.pdf' 'informes/**/*.docx' 2>/dev/null || true)"
+  if [ -n "$VERSIONADOS" ]; then
+    if [ "$CHECK" -eq 1 ]; then problema "PDF/DOCX versionados (deben ir en .gitignore y salir con git rm --cached): $(echo $VERSIONADOS)"
+    else warn "PDF/DOCX versionados; ejecute: git rm --cached $(echo $VERSIONADOS)"; fi
+  fi
+fi
+
 if [ "$CHECK" -eq 1 ]; then
   if [ "$PROBLEMAS" -gt 0 ]; then
-    printf '\nFALLO: %d problema(s). Ejecute docs/build-docs.sh y versione los archivos generados.\n' "$PROBLEMAS" >&2
+    printf '\nFALLO: %d problema(s). Ejecute docs/build-docs.sh y versione los diagramas generados (SVG/PNG y .build-hashes).\n' "$PROBLEMAS" >&2
     exit 1
   fi
   log "OK: toda la documentación generada está al día y se regenera sin errores."

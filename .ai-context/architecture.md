@@ -49,14 +49,14 @@ Rules that shape everything:
 
 ```
 telemetry-apps/
-├── Cargo.toml                 # workspace: telemetry-crypto-core, agent-ipc, agent, worker-client/src-tauri, admin-client/src-tauri
+├── Cargo.toml                 # workspace: telemetry-crypto-core, worker-client/ipc, worker-client/service, worker-client/src-tauri, admin-client/src-tauri
 ├── .cargo/config.toml         # release profile (LTO, strip, panic=abort), -D warnings
 ├── telemetry-crypto-core/     # library, no I/O, no async
-├── worker-client/ipc/                 # protocol types + framing + client for the worker app IPC (new, AGENT-10)
-├── agent/                     # worker background service (bin `telemetry-agent`): engine, tray, IPC server
-├── worker-client/                  # worker window (Tauri 2 + Vite/React), package `agent-ui-core` (new, AGENT-11)
-│   ├── src/                   # UI
-│   └── src-tauri/             # thin Rust backend: IPC client only
+├── worker-client/             # worker app
+│   ├── ipc/                   # protocol types + framing + client for the worker app IPC (AGENT-10)
+│   ├── service/               # worker background service (bin `telemetry-agent`): engine, tray, IPC server
+│   ├── src/                   # UI window (Tauri 2 + Vite/React, package `telemetry-worker-ui`)
+│   └── src-tauri/             # thin Rust backend: IPC client only (package `agent-ui-core`)
 ├── admin-client/              # admin app (Tauri 2 + Vite/React)
 │   ├── src/                   # UI
 │   └── src-tauri/             # Rust backend (package admin-client-core)

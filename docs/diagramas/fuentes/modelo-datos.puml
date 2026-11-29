@@ -2,29 +2,35 @@
 !include ../../plantilla/estilo.puml
 title Modelo de Datos Local y Almacenamiento Seguro — BlindMetrics Apps
 
-package "SQLite Local del Servicio (worker-client)" {
-  class attendance_marks_queue {
-    +id : INTEGER PRIMARY KEY AUTOINCREMENT
-    +client_mark_id : TEXT [UUID único]
+package "SQLite Local del Servicio (offline.db)" {
+  class marks {
+    +client_mark_id : TEXT PRIMARY KEY [UUIDv7]
     +worker_id : TEXT [UUID]
-    +mark_type : TEXT [WorkdayStart | WorkdayEnd | BreakStart | BreakEnd]
-    +timestamp : TEXT [RFC3339 local]
-    +pin_hash : TEXT [Argon2id de verificación]
-    +prev_hash : TEXT [SHA-256 marca anterior]
+    +type : TEXT [WORKDAY_START | WORKDAY_END | BREAK_START | BREAK_END]
+    +device_ts : TEXT [RFC3339 local]
+    +offline : INTEGER [0 | 1]
+    +status : TEXT [PENDING | CONFIRMED | HASH_MISMATCH | REJECTED]
+    +server_mark_id : TEXT
+    +server_ts : TEXT
     +hash : TEXT [SHA-256 canónico encadenado]
-    +status : TEXT [PENDING | SENT | FAILED]
-    +retry_count : INTEGER
+    +prev_hash : TEXT [SHA-256 marca anterior]
+    +rejection_reason : TEXT
+    +payload_json : TEXT
+    +location_json : TEXT
+    +duplicate_of : TEXT
+    +attempts : INTEGER
     +created_at : TEXT
-    +sent_at : TEXT
   }
 
-  class telemetry_offline_queue {
+  class offline_queue {
     +id : INTEGER PRIMARY KEY AUTOINCREMENT
     +category : TEXT [system | window | network | etc]
-    +payload : BLOB [Sobre X25519 + AES-256-GCM]
-    +attempts : INTEGER
-    +status : TEXT [QUEUED | IN_TRANSIT | QUARANTINE]
-    +created_at : TEXT
+    +ephemeral_public_key : TEXT [X25519]
+    +encrypted_payload : BLOB [Sobre AES-256-GCM]
+    +retry_count : INTEGER
+    +client_timestamp : TEXT
+    +subcategory : TEXT
+    +created_at : DATETIME
   }
 
   class agent_config {
@@ -41,32 +47,33 @@ package "Keystore Seguro del SO (Keychain / Credential Manager / SecretService)"
   class worker_keystore {
     +device_auth_token : String [Bearer JWT]
     +refresh_token : String
-    +pin_salt_argon2 : String
+    +pin_salt_argon2 : String [Salt + parámetros PIN]
     +device_private_key : [u8; 32] [X25519]
-    +ipc_session_token : String
+    +ipc_token : String [0600 en runtime_dir]
   }
 
   class admin_keystore {
-    +admin_auth_token : String [Bearer JWT]
-    +refresh_token : String
-    +k_admin_priv_encrypted : [u8; 32] [Cifrada con Master Password]
-    +master_password_salt : [u8; 16]
+    +admin_auth_token : String [Bearer JWT en RAM]
+    +refresh_token : String [OS Keystore]
+    +K_admin_priv : [u8; 32] [OS Keystore, Zeroizing]
+    +installation_id : String
   }
 }
 
-package "Bóveda de Respaldo (.tkb)" {
-  class backup_container {
-    +magic_bytes : [4]u8 ["TKBF"]
-    +format_version : u8 [2]
-    +argon2_salt : [16]u8
-    +argon2_iterations : u32
-    +argon2_memory_kb : u32
-    +aes_gcm_nonce : [12]u8
-    +k_admin_priv_ciphertext : [48]u8 [incl. tag de 16 bytes]
+package "Bóveda de Respaldo (.tkb v2 JSON)" {
+  class KeyBackupFile {
+    +format : String ["telemetry-key-backup"]
+    +version : u8 [2]
+    +kdf : Argon2Params [m, t, p, salt b64]
+    +encrypted_private_key : String [b64: nonce 12 + tag 16 + ct 32]
+    +public_key : String [X25519 b64]
+    +public_key_fingerprint : String [SHA-256 hex]
+    +organization : String
+    +created_at : DateTime<Utc>
   }
 }
 
 agent_config --> worker_keystore : asocia secretos
-attendance_marks_queue ..> worker_keystore : valida con salt PIN
-admin_keystore ..> backup_container : exporta / importa llave maestra
+marks ..> worker_keystore : valida PIN localmente
+admin_keystore ..> KeyBackupFile : exporta / importa (.tkb)
 @enduml

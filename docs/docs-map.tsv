@@ -1,0 +1,46 @@
+# docs-map.tsv — Mapeo de áreas de código a documentación que las describe
+# Formato: <patrón de código>\t<doc1,doc2,...>
+# Los docs son prefijos relativos a la raíz del repositorio.
+
+# Crate compartido de criptografía y reglas legales (R38, PIN, RUT, .tkb)
+telemetry-crypto-core/*	docs/informes/informe-tecnico/,docs/informes/informe-seguridad/,docs/informes/informe-legal/,docs/diagramas/fuentes/componentes.puml,docs/diagramas/fuentes/secuencia-marcado-asistencia.puml,.ai-context/security-model.md,README.md
+
+# Protocolo IPC local worker service ⇄ window
+worker-client/ipc/*	docs/informes/informe-tecnico/,docs/diagramas/fuentes/componentes.puml,docs/diagramas/fuentes/despliegue.puml,.ai-context/architecture.md,README.md
+
+# Servicio background del trabajador (daemon, tray, asistencia R38, cola offline, colectores telemetría)
+worker-client/service/src/attendance*	docs/informes/informe-tecnico/,docs/informes/informe-legal/,docs/diagramas/fuentes/secuencia-marcado-asistencia.puml,docs/diagramas/fuentes/estados-marca-asistencia.puml,docs/diagramas/fuentes/modelo-datos.puml,.ai-context/domain.md,.ai-context/constraints.md,README.md
+worker-client/service/src/telemetry*	docs/informes/informe-tecnico/,docs/informes/informe-seguridad/,docs/diagramas/fuentes/componentes.puml,.ai-context/constraints.md,.ai-context/security-model.md,docs/md/telemetry-payloads.md,README.md
+worker-client/service/*	docs/informes/informe-tecnico/,docs/informes/informe-seguridad/,docs/diagramas/fuentes/componentes.puml,docs/diagramas/fuentes/despliegue.puml,.ai-context/architecture.md,docs/md/worker-app-spec.md,README.md
+
+# Ventana del trabajador (backend Tauri y comandos IPC)
+worker-client/src-tauri/*	docs/informes/informe-tecnico/,docs/diagramas/fuentes/componentes.puml,docs/md/worker-app-spec.md,README.md
+
+# Interfaz de usuario del trabajador (React, marcaje deliberado, PIN, comprobante, jornada)
+worker-client/src/*	docs/informes/manual-usuario/,docs/informes/informe-tecnico/,docs/diagramas/fuentes/casos-de-uso.puml,docs/diagramas/fuentes/secuencia-marcado-asistencia.puml,docs/diagramas/fuentes/flujo-correccion-asistencia.puml,docs/md/worker-app-spec.md,docs/md/legal/terminos-trabajador.md,README.md
+
+# Backend de administración (cliente API v3, autenticación, descifrado rayon, bóveda .tkb, reportes)
+admin-client/src-tauri/src/api*	docs/informes/informe-tecnico/,docs/informes/informe-seguridad/,.ai-context/api-contract.md,.ai-context/architecture.md,README.md
+admin-client/src-tauri/src/reports*	docs/informes/informe-tecnico/,docs/informes/informe-legal/,docs/diagramas/fuentes/casos-de-uso.puml,docs/md/legal/marco-legal-cl.md,docs/md/admin-app-spec.md,README.md
+admin-client/src-tauri/src/vault*	docs/informes/informe-tecnico/,docs/informes/informe-seguridad/,docs/diagramas/fuentes/componentes.puml,.ai-context/security-model.md,README.md
+admin-client/src-tauri/*	docs/informes/informe-tecnico/,docs/informes/informe-seguridad/,docs/diagramas/fuentes/componentes.puml,docs/diagramas/fuentes/secuencia-enrolamiento-trabajador.puml,.ai-context/architecture.md,docs/md/admin-app-spec.md,README.md
+
+# Interfaz de usuario de administración (React, consola asistencia, tablero en vivo, trabajadores, reportes)
+admin-client/src/*	docs/informes/manual-usuario/,docs/informes/informe-tecnico/,docs/diagramas/fuentes/casos-de-uso.puml,docs/diagramas/fuentes/secuencia-enrolamiento-trabajador.puml,docs/diagramas/fuentes/flujo-correccion-asistencia.puml,docs/md/admin-app-spec.md,docs/md/legal/terminos-empleador.md,README.md
+
+# CI/CD y automatización de compilación y empaquetado
+.github/workflows/*	docs/informes/documento-despliegue/,docs/informes/informe-pruebas/,docs/diagramas/fuentes/despliegue.puml,README.md
+
+# Configuración de workspace y dependencias
+Cargo.toml	docs/informes/informe-tecnico/,README.md
+admin-client/Cargo.toml	docs/informes/informe-tecnico/,README.md
+worker-client/Cargo.toml	docs/informes/informe-tecnico/,README.md
+admin-client/package.json	docs/informes/informe-tecnico/,README.md
+worker-client/package.json	docs/informes/informe-tecnico/,README.md
+
+# Configuración de entorno
+.env.example	docs/informes/documento-despliegue/,docs/informes/informe-tecnico/,README.md
+admin-client/.env.example	docs/informes/documento-despliegue/,docs/informes/informe-tecnico/,README.md
+
+# Herramientas de orquestación y testing
+tools/*	docs/informes/documento-despliegue/,docs/informes/informe-pruebas/,README.md

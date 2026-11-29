@@ -16,13 +16,16 @@ docs/
 │   └── png/*.png              # generados
 ├── informes/<slug>/
 │   ├── <slug>.tex             # fuente LaTeX (usa la clase común)
-│   ├── <slug>.pdf             # compilado y versionado
-│   └── <slug>.docx            # generado con pandoc y versionado
+│   ├── <slug>.pdf             # compilado por build-docs.sh / CI — NO versionado (.gitignore)
+│   └── <slug>.docx            # generado con pandoc — NO versionado; CI lo publica en la release docs-latest
 ├── api/                       # solo repos con API HTTP
 │   ├── openapi.json           # exportado desde el código (utoipa / framework TS), nunca a mano
 │   └── openapi.yaml
 ├── plantilla/                 # copia del kit común (clase LaTeX, estilo PlantUML, plantilla docx)
-└── build-docs.sh              # regenera diagramas, PDF y DOCX; `--check` falla si algo generado está desactualizado
+├── docs-map.tsv               # mapa código → docs que lo describen (detección de deriva)
+├── .docs-sync                 # último commit con los docs verificados al día (check-drift.sh --mark)
+├── check-drift.sh             # lista código cambiado cuyos docs no cambiaron
+└── build-docs.sh              # regenera diagramas, PDF y DOCX; `--check` falla si un diagrama versionado está desactualizado o algo no compila; `--out DIR` para CI
 ```
 
 - Al mover `.md` a `docs/md/`, actualizar **todas** las referencias (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`,
@@ -89,7 +92,22 @@ arranque local paso a paso; configuración (tabla de variables); uso (ejemplos r
 pruebas; despliegue; estructura del repositorio; **Documentación** (tabla con enlace a cada PDF/DOCX);
 cumplimiento legal (resumen + enlace); seguridad (cómo reportar); licencia; relación con el ecosistema.
 
-## 6. Mantenimiento
+## 6. Docs como código (dueño, 2026-11-27)
+
+- Fuentes en el repo (`.tex`, `.puml`, OpenAPI exportado del código). Los diagramas SVG/PNG se versionan
+  (GitHub los muestra) y se verifican por hash; **los PDF/DOCX no se versionan**: `.github/workflows/docs.yml`
+  los compila en cada merge a `develop-AGENTS` que toque `docs/` y los publica en la release `docs-latest`
+  (y como artefacto del run). El README enlaza a
+  `https://github.com/Demiannnnnn/<repo>/releases/download/docs-latest/<slug>.pdf`.
+- Swagger/OpenAPI sale de anotaciones del código; un test falla si `docs/api/openapi.json` difiere del generado.
+- Deriva: `docs/docs-map.tsv` + `docs/check-drift.sh`. El revisor (agy y Claude) recibe el informe de deriva
+  en cada tarea; además `_sii/orch/docsync_all.sh` (barrido nocturno, launchd) lanza a agy una tarea
+  DOCSYNC por repo con desfase entre `docs/.docs-sync` y `develop-AGENTS`.
+- Tests honestos: `_sii/orch/test_guard.sh` marca tests borrados/debilitados, asserts quitados, ignore/skip,
+  snapshots regenerados y tests existentes cambiados junto con la lógica; mutation testing (`cargo-mutants`,
+  Stryker, `mutmut`) por tarea QA-01 y `_sii/orch/mutants.sh` sobre el diff de una rama.
+
+## 7. Mantenimiento
 
 - Toda tarea que cambie comportamiento, API, modelo de datos o despliegue actualiza los `.puml` y los
   informes afectados y corre `docs/build-docs.sh` (regla en `AGENTS.md`).

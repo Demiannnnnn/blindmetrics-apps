@@ -23,3 +23,8 @@ Thumbs.db
 
 # Sidecar binary copied at build time (see worker-client/src-tauri/build.rs / task report)
 worker-client/src-tauri/binaries/
+
+# Docs como código: informes compilados no se versionan (CI los compila y publica en docs-latest)
+docs/informes/**/*.pdf
+docs/informes/**/*.docx
+

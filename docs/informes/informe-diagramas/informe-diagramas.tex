@@ -1,0 +1,487 @@
+\documentclass{../../plantilla/raysac-informe}
+\usepackage{amsmath}
+
+\producto{blindmetrics-apps}
+\titulo{Informe de Diagramas de Arquitectura, Flujos y Criptografía}
+\titulocorto{Informe de Diagramas}
+\version{0.1.0}
+\fecha{2026-11-27}
+\clasificacion{Uso interno}
+\autor{raysac}
+
+\begin{document}
+
+\portada
+
+\begin{controlversiones}
+  \cvfila{0.1.0}{2026-11-27}{raysac}{Versión inicial exhaustiva del informe de diagramas: compilación de los 11 modelos formales de arquitectura C4 (contexto, componentes), casos de uso por actor, clases y módulos de dominio en Rust, modelo de datos local SQLite y bóveda .tkb, secuencias criptográficas de enrolamiento y marcado R38, actividad de corrección en 48 horas, máquina de estados de marcas, despliegue físico multiplataforma e integración en el ecosistema raysac.}
+\end{controlversiones}
+
+\avisolegalestandar
+
+\clearpage
+\preliminares
+
+\section{Introducción y marco de modelado}
+
+El presente documento constituye la memoria gráfica y explicativa exhaustiva de la arquitectura de software, flujos de interacción,
+estructuras de datos y protocolos criptográficos del repositorio \texttt{blindmetrics-apps} (código base histórico \texttt{telemetry-apps}).
+
+El software reúne las aplicaciones de escritorio del ecosistema \textbf{Telemetry} en Chile, orientadas principalmente al
+\textbf{registro y control electrónico de asistencia y determinación de horas de trabajo} en conformidad con la
+\textbf{Resolución Exenta N° 38 de la Dirección del Trabajo (R38)}, junto a un módulo optativo e independiente de
+\textbf{telemetría laboral de conocimiento cero} (\emph{Zero-Knowledge}).
+
+\subsection{Estándar de modelado y convenciones visuales}
+La totalidad de los diagramas han sido elaborados en texto plano utilizando la herramienta declarativa \textbf{PlantUML},
+incorporando la hoja de estilos institucional del ecosistema (\texttt{docs/plantilla/estilo.puml}).
+Se aplican tres marcos formales de representación visual:
+\begin{enumerate}
+  \item \textbf{Modelo C4 (Contexto C4-1 y Componentes C4-2/3):} delimita las fronteras del sistema, identificando los actores humanos
+    (trabajadores, empleadores y fiscalizadores de la DT) y los sistemas externos (\texttt{blindmetrics-api}, \texttt{blindmetrics-web}).
+  \item \textbf{UML 2.5 (Casos de uso, clases, actividades y estados finitos):} detalla los módulos funcionales, las estructuras de Rust,
+    el ciclo de vida de los datos locales en SQLite y los estados legales de las marcas.
+  \item \textbf{Diagramas de Secuencia Criptográfica:} especifican el intercambio temporal de mensajes, el cálculo de hashes SHA-256 encadenados,
+    la verificación de PIN mediante Argon2id y la preservación del secreto en reposo y en tránsito.
+\end{enumerate}
+
+\subsection{Catálogo de modelos analizados}
+Este informe analiza los 11 diagramas formales del repositorio:
+\begin{itemize}
+  \item \textbf{Figura 1:} Contexto del Sistema (C4 Nivel 1) — \texttt{contexto.puml}
+  \item \textbf{Figura 2:} Componentes y Contenedores (C4 Nivel 2-3) — \texttt{componentes.puml}
+  \item \textbf{Figura 3:} Casos de Uso por Actor — \texttt{casos-de-uso.puml}
+  \item \textbf{Figura 4:} Clases y Módulos del Dominio — \texttt{clases-dominio.puml}
+  \item \textbf{Figura 5:} Modelo de Datos Local y Esquema de Bóveda — \texttt{modelo-datos.puml}
+  \item \textbf{Figura 6:} Secuencia: Marcado de Asistencia y Encadenamiento Criptográfico — \texttt{secuencia-marcado-asistencia.puml}
+  \item \textbf{Figura 7:} Secuencia: Enrolamiento de Trabajador e Integridad de Llaves — \texttt{secuencia-enrolamiento-trabajador.puml}
+  \item \textbf{Figura 8:} Flujo y Actividad: Procedimiento de Corrección de Asistencia (48h R38) — \texttt{flujo-correccion-asistencia.puml}
+  \item \textbf{Figura 9:} Máquina de Estados: Ciclo de Vida de la Marca de Asistencia — \texttt{estados-marca-asistencia.puml}
+  \item \textbf{Figura 10:} Arquitectura de Despliegue Multiplataforma — \texttt{despliegue.puml}
+  \item \textbf{Figura 11:} Integración en el Ecosistema BlindMetrics y raysac — \texttt{ecosistema.puml}
+\end{itemize}
+
+\clearpage
+\section{Contexto del Sistema (C4 Nivel 1)}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{contexto.png}
+  \caption{Diagrama de Contexto del Sistema (C4 Nivel 1) — BlindMetrics Apps.}
+  \label{fig:diag_contexto}
+\end{figure}
+
+\subsection{Propósito y alcance}
+El diagrama de Contexto establece los límites físicos y lógicos de las aplicaciones cliente de escritorio frente a los usuarios humanos
+y los servidores externos del ecosistema. Su objetivo primordial es clarificar que las aplicaciones de escritorio operan en los equipos
+locales de trabajadores y administradores, comunicándose de manera segura con el servidor central ciego (\texttt{blindmetrics-api})
+y vinculándose funcionalmente con la plataforma web corporativa y de fiscalización (\texttt{blindmetrics-web}).
+
+\subsection{Elementos modelados}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}p{3.5cm} >{\raggedright\arraybackslash}p{\dimexpr\textwidth-6.7cm-4\tabcolsep\relax}@{}}
+\toprule
+\rowcolor{raysacrow}\sffamily\bfseries Elemento & \sffamily\bfseries Tipo & \sffamily\bfseries Responsabilidad y Características \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\textbf{Trabajador} & Actor humano & Empleado dependiente que registra voluntariamente sus inicios y términos de jornada y descansos mediante PIN, revisa comprobantes y gestiona su telemetría. \\
+\addlinespace
+\textbf{Administrador} & Actor humano & Empleador o representante de recursos humanos que custodia la llave privada maestra, enrola trabajadores, define jornadas pactadas y supervisa la asistencia. \\
+\addlinespace
+\textbf{Fiscalizador DT} & Actor humano & Inspector acreditado de la Dirección del Trabajo de Chile que audita la inalterabilidad y legalidad de los registros de asistencia en el portal web. \\
+\addlinespace
+\textbf{App del Trabajador} & Sistema cliente de escritorio & Conjunto de servicio en segundo plano (\texttt{telemetry-agent}) y ventana (\texttt{agent-ui}) para marcado ininterrumpido y captura de telemetría consentida. \\
+\addlinespace
+\textbf{App del Administrador} & Sistema cliente de escritorio & Consola nativa (\texttt{admin-client}) en Tauri 2 para gestión patronal, auditoría de asistencia, reportes R38 y descifrado de telemetría en RAM. \\
+\addlinespace
+\textbf{Servidor Ciego (API)} & Sistema servidor externo & Backend en Rust (\texttt{blindmetrics-api}) que almacena marcas legibles para fines legales y resguarda sobres de telemetría cifrados sin capacidad de descifrarlos. \\
+\addlinespace
+\textbf{Portal Web y Fiscalización} & Sistema web externo & Plataforma en Next.js (\texttt{blindmetrics-web}) que ofrece verificación pública de recibos y portal de fiscalización telemática bajo R38. \\
+\end{longtable}
+
+\subsection{Decisiones de diseño y lectura}
+\begin{itemize}
+  \item \textbf{Desacoplamiento Asistencia-Telemetría (ATT-07):} las marcas de asistencia fluyen hacia el servidor en texto claro con hashes
+    encadenados para permitir auditoría legal; en contraste, la telemetría se empaqueta en sobres estrictamente cifrados.
+  \item \textbf{Cómo leer el diagrama:} observe cómo las dos aplicaciones de escritorio comparten la comunicación con el servidor central
+    pero operan sobre perfiles y privilegios asimétricos: el trabajador solo genera marcas y gestiona su consentimiento local;
+    el administrador es el único capaz de descifrar la telemetría utilizando su llave custodiada.
+\end{itemize}
+
+\clearpage
+\section{Componentes y Contenedores (C4 Nivel 2-3)}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{componentes.png}
+  \caption{Diagrama de Contenedores y Componentes (C4 Nivel 2-3) — BlindMetrics Apps.}
+  \label{fig:diag_componentes}
+\end{figure}
+
+\subsection{Propósito y alcance}
+Este diagrama descompone la arquitectura interna de los ejecutables de escritorio, explicitando la estricta separación de procesos
+en el equipo del trabajador (\texttt{PROC-01}) y el pipeline de descifrado paralelo del administrador.
+
+\subsection{Elementos modelados}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.5cm} >{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}p{\dimexpr\textwidth-6.7cm-4\tabcolsep\relax}@{}}
+\toprule
+\rowcolor{raysacrow}\sffamily\bfseries Contenedor / Módulo & \sffamily\bfseries Tecnología & \sffamily\bfseries Función en la Arquitectura \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\textbf{Ventana Trabajador} & Tauri 2 + React 18 & Interfaz gráfica (\texttt{agent-ui}). No almacena secretos; interactúa exclusivamente vía IPC con el servicio local. \\
+\addlinespace
+\textbf{Canal IPC Local} & \texttt{agent-ipc} (interprocess) & Named Pipe (Windows) o Unix Socket (macOS/Linux) delimitado por \texttt{\textbackslash 0} con autenticación local por token de sesión. \\
+\addlinespace
+\textbf{Servicio Daemon} & Rust (\texttt{telemetry-agent}) & Proceso residente con icono en la bandeja del sistema (\texttt{tray-icon}), bucle Tokio, cola SQLite WAL y cliente HTTP \emph{single-flight}. \\
+\addlinespace
+\textbf{Cola Fuera de Línea} & SQLite (\texttt{offline.db}) & Base de datos embebida con modo transaccional WAL para colas de asistencia (\texttt{marks}) y telemetría cifrada (\texttt{envelopes}). \\
+\addlinespace
+\textbf{Keystore del SO} & \texttt{keyring 3.0} & Integración con Keychain (macOS), Credential Manager (Windows) y Secret Service (Linux) para resguardo de llaves y sal de PIN. \\
+\addlinespace
+\textbf{Consola Administrador} & Tauri 2 + React 18 & Consola patronal (\texttt{admin-client}) con gestión de trabajadores, emisión de QR y visualización de reportes R38. \\
+\addlinespace
+\textbf{Motor de Descifrado} & Rust + \texttt{rayon} & Pipeline multi-hilo distribuido en CPU que descifra lotes masivos de sobres de telemetría directamente en memoria RAM. \\
+\end{longtable}
+
+\subsection{Decisiones de diseño y lectura}
+\begin{itemize}
+  \item \textbf{Aislamiento de la WebView (SEC-03 a SEC-06):} la ventana gráfica nunca interactúa con la red externa ni almacena llaves privadas.
+    Cualquier cierre de la ventana mantiene intacto el daemon de segundo plano (PROC-02).
+  \item \textbf{Cómo leer el diagrama:} identifique la barrera de seguridad delimitada por el canal IPC local, que separa el entorno web reactivo
+    de la lógica de bajo nivel del sistema operativo.
+\end{itemize}
+
+\clearpage
+\section{Casos de Uso por Actor}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{casos-de-uso.png}
+  \caption{Diagrama de Casos de Uso por Actor — BlindMetrics Apps.}
+  \label{fig:diag_casos_uso}
+\end{figure}
+
+\subsection{Propósito y alcance}
+Modela las interacciones funcionales permitidas y exigidas para cada uno de los tres actores reconocidos en el sistema:
+el Trabajador dependiente, el Administrador/Empleador y el Fiscalizador de la Dirección del Trabajo.
+
+\subsection{Elementos modelados}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.8cm} >{\raggedright\arraybackslash}p{4.0cm} >{\raggedright\arraybackslash}p{\dimexpr\textwidth-6.8cm-4\tabcolsep\relax}@{}}
+\toprule
+\rowcolor{raysacrow}\sffamily\bfseries Actor & \sffamily\bfseries Caso de Uso & \sffamily\bfseries Regla de Negocio o Requerimiento Asociado \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\textbf{Trabajador} & Marcar Asistencia con PIN & Acto deliberado con confirmación numérica (ATT-01). Prohibición absoluta de bloqueo (ATT-02). \\
+\addlinespace
+& Consultar Comprobantes & Visualización de comprobante R38 art. 13 con fecha, hora, lugar, RUN y hash SHA-256. \\
+\addlinespace
+& Tramitar Correcciones & Plazo legal de 48 horas para aceptar u oponerse a propuestas patronales (R38 art. 40). \\
+\addlinespace
+& Gestionar Consentimiento & Selección granular de categorías de telemetría y retiro en $\le 2$ clics (DP-08, DP-10). \\
+\addlinespace
+\textbf{Administrador} & Enrolar Trabajador & Alta con RUN, asignación de jornada y emisión de QR/código con compromiso criptográfico. \\
+\addlinespace
+& Monitorear Asistencia en Vivo & Supervisión en tiempo real de dotación presente, atrasos y descansos sin invadir privacidad. \\
+\addlinespace
+& Generar Reportes R38 & Emisión de los seis reportes oficiales (art. 27) exportables a Excel, PDF y Word. \\
+\addlinespace
+& Custodiar Bóveda Maestra & Generación, respaldo (.tkb v2) y restauración de la llave de descifrado con Master Password. \\
+\addlinespace
+& Descifrar Telemetría & Desencriptación masiva en memoria RAM sin enviar llaves privadas al servidor (SEC-01). \\
+\addlinespace
+\textbf{Fiscalizador DT} & Auditar Registros Inmutables & Verificación del encadenamiento de hashes SHA-256 y consulta de historial de 5 años. \\
+\end{longtable}
+
+\subsection{Decisiones de diseño y lectura}
+\begin{itemize}
+  \item \textbf{Simetría Informativa (R38 art. 22):} tanto el trabajador como el empleador visualizan exactamente los mismos datos
+    de asistencia y comprobantes de marcaje, garantizando transparencia probatoria.
+\end{itemize}
+
+\clearpage
+\section{Clases y Módulos del Dominio}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{clases-dominio.png}
+  \caption{Diagrama de Clases y Módulos del Dominio — BlindMetrics Apps.}
+  \label{fig:diag_clases}
+\end{figure}
+
+\subsection{Propósito y alcance}
+Especifica las estructuras de datos fundamentales, enumeraciones y métodos de lógica de negocio implementados en el crate compartido
+\texttt{telemetry-crypto-core}, en el protocolo \texttt{agent-ipc} y en el backend patronal \texttt{admin-client-core}.
+
+\subsection{Elementos modelados}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.5cm} >{\raggedright\arraybackslash}p{2.8cm} >{\raggedright\arraybackslash}p{\dimexpr\textwidth-6.3cm-4\tabcolsep\relax}@{}}
+\toprule
+\rowcolor{raysacrow}\sffamily\bfseries Clase / Entidad & \sffamily\bfseries Crate & \sffamily\bfseries Atributos Clave y Métodos \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\textbf{\texttt{CanonicalMark}} & \texttt{crypto-core} & \texttt{mark\_id}, \texttt{worker\_run}, \texttt{employer\_rut}, \texttt{type}, \texttt{server\_ts}, \texttt{prev\_hash}, método \texttt{calculate\_hash()}. \\
+\addlinespace
+\textbf{\texttt{PinVerifier}} & \texttt{crypto-core} & Sal criptográfica (\texttt{[u8; 16]}), hash Argon2id, método \texttt{verify(pin)} con resistencia a ataques laterales. \\
+\addlinespace
+\textbf{\texttt{Rut}} & \texttt{crypto-core} & Número (\texttt{u32}), dígito verificador (\texttt{char}), métodos \texttt{parse()}, \texttt{format()} y \texttt{is\_valid()} (Módulo 11). \\
+\addlinespace
+\textbf{\texttt{EnrollmentManifest}} & \texttt{crypto-core} & Llave pública admin, categorías solicitadas, métodos \texttt{commitment()} y \texttt{verification\_code()}. \\
+\addlinespace
+\textbf{\texttt{KeyBackupFile}} & \texttt{crypto-core} & Parámetros Argon2id ($m, t, p$, sal), blob AES-256-GCM, fingerprint y fecha de creación. \\
+\addlinespace
+\textbf{\texttt{Request} / \texttt{Response}} & \texttt{agent-ipc} & Enumeraciones tipadas para comandos locales: \texttt{Snapshot}, \texttt{Mark}, \texttt{ConsentDecision}, etc. \\
+\addlinespace
+\textbf{\texttt{WorkerProfile}} & \texttt{admin-client} & RUN, nombre, lugar de trabajo, modalidad laboral, jornada pactada y estado de telemetría. \\
+\end{longtable}
+
+\subsection{Decisiones de diseño y lectura}
+\begin{itemize}
+  \item \textbf{Cálculo Determinista:} \texttt{CanonicalMark} impone el orden canónico de campos para garantizar que el cálculo del hash
+    SHA-256 sea idéntico en clientes nativos en Rust y en el servidor Axum.
+\end{itemize}
+
+\clearpage
+\section{Modelo de Datos Local y Esquema de Bóveda}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{modelo-datos.png}
+  \caption{Diagrama de Modelo de Datos Local (SQLite WAL) y Bóveda .tkb — BlindMetrics Apps.}
+  \label{fig:diag_modelo_datos}
+\end{figure}
+
+\subsection{Propósito y alcance}
+Detalla el diseño relacional de la base de datos embebida SQLite (\texttt{offline.db}) del servicio residente y el esquema documental
+del archivo de respaldo de llaves maestras (\texttt{.tkb} v2).
+
+\subsection{Elementos modelados}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}p{\dimexpr\textwidth-6.2cm-4\tabcolsep\relax}@{}}
+\toprule
+\rowcolor{raysacrow}\sffamily\bfseries Tabla / Entidad & \sffamily\bfseries Formato & \sffamily\bfseries Campos y Restricciones \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\textbf{\texttt{marks}} & SQLite WAL & \texttt{local\_id}, \texttt{client\_mark\_id} (UUID), \texttt{mark\_type}, \texttt{device\_ts}, \texttt{prev\_hash}, \texttt{mark\_hash}, \texttt{status} (\texttt{PENDING}/\texttt{SENT}), \texttt{retry\_count}. \\
+\addlinespace
+\textbf{\texttt{envelopes}} & SQLite WAL & \texttt{id}, \texttt{encrypted\_payload}, \texttt{ephemeral\_public\_key}, \texttt{category}, \texttt{created\_at}. TTL estricto de 7 días y tope de 100\,MB. \\
+\addlinespace
+\textbf{\texttt{agent\_config}} & SQLite WAL & Claves y valores operacionales de configuración local. \\
+\addlinespace
+\textbf{\texttt{KeyBackupFile}} & JSON (.tkb v2) & Parámetros KDF Argon2id, texto cifrado AES-256-GCM con nonce y tag de 128 bits, fingerprint SHA-256 de \texttt{K\_admin\_pub}. \\
+\addlinespace
+\textbf{OS Keystore} & Almacén nativo & Llaves privadas, sal del PIN laboral y tokens JWT resguardados contra acceso no autorizado. \\
+\end{longtable}
+
+\subsection{Decisiones de diseño y lectura}
+\begin{itemize}
+  \item \textbf{Modo WAL Transaccional:} previene la corrupción de datos ante interrupciones repentinas del suministro eléctrico durante una marcación.
+\end{itemize}
+
+\clearpage
+\section{Secuencia: Marcado de Asistencia y Encadenamiento}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{secuencia-marcado-asistencia.png}
+  \caption{Secuencia: Marcado de Asistencia y Encadenamiento Criptográfico (Flujo Crítico 1).}
+  \label{fig:diag_sec_marcado}
+\end{figure}
+
+\subsection{Propósito y alcance}
+Ilustra el flujo temporal completo ejecutado cuando un trabajador marca asistencia, detallando la validación del PIN con Argon2id,
+el cálculo del hash encadenado sobre la marca previa y la bifurcación transparente entre operación en línea y fuera de línea.
+
+\subsection{Guía de lectura paso a paso}
+\begin{enumerate}
+  \item El trabajador pulsa el botón de marcado sugerido o manual en la ventana React.
+  \item La interfaz solicita el PIN de 4 a 8 dígitos y lo transmite al servicio mediante el canal IPC local.
+  \item El servicio valida el PIN en tiempo constante mediante el verificador Argon2id alojado en el Keystore del SO.
+  \item Se consulta en SQLite el hash de la última marca del dependiente (\texttt{prev\_hash}).
+  \item \texttt{telemetry-crypto-core} serializa la marca y computa el nuevo hash SHA-256 encadenado.
+  \item La marca se inserta atómicamente en SQLite con estado \texttt{PENDING}.
+  \item \textbf{Bifurcación en Línea (Online):} si hay conectividad, la marca se transmite a \texttt{POST /attendance/marks}. El servidor
+    valida la cadena, sella el tiempo oficial y responde con el identificador final y comprobante. La marca se actualiza a \texttt{SENT}.
+  \item \textbf{Bifurcación Fuera de Línea (Offline):} si no hay red, la marca permanece en cola local con su reloj de dispositivo.
+    El marcado concluye exitosamente sin bloquear al trabajador, garantizando la exigencia ATT-02.
+\end{enumerate}
+
+\clearpage
+\section{Secuencia: Enrolamiento de Trabajador e Integridad de Llaves}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{secuencia-enrolamiento-trabajador.png}
+  \caption{Secuencia: Enrolamiento de Trabajador e Integridad de Llaves (Flujo Crítico 2).}
+  \label{fig:diag_sec_enrolamiento}
+\end{figure}
+
+\subsection{Propósito y alcance}
+Modela el protocolo de vinculación inicial del puesto de trabajo, demostrando cómo se previene la suplantación del servidor mediante
+el compromiso criptográfico (\emph{commitment}) del manifiesto y la fijación irreversible de la clave pública del empleador (\emph{pinned key}).
+
+\subsection{Guía de lectura paso a paso}
+\begin{enumerate}
+  \item El administrador da de alta al trabajador en la consola, asignando RUN, nombre y jornada pactada.
+  \item \texttt{telemetry-crypto-core} genera el manifiesto de enrolamiento y calcula el compromiso SHA-256 y el código de seguridad.
+  \item La consola registra el alta en la API central y proyecta el código de enrolamiento y el código QR enriquecido.
+  \item El trabajador introduce el código o carga la imagen QR en su aplicación cliente.
+  \item El servicio local verifica el compromiso matemático contra la clave pública del administrador.
+  \item Se exige al trabajador la lectura íntegra y aceptación formal de los términos legales (LEG-01, LEG-02).
+  \item El trabajador define su PIN personal, el cual es salado y derivado mediante Argon2id.
+  \item Se genera el par de llaves X25519 del dispositivo del trabajador (\texttt{K\_device}).
+  \item La API formaliza la vinculación y el servicio fija la clave pública del empleador en su llavero seguro.
+\end{enumerate}
+
+\clearpage
+\section{Flujo y Actividad: Procedimiento de Corrección (48h R38)}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{flujo-correccion-asistencia.png}
+  \caption{Flujo de Actividad: Procedimiento de Corrección de Asistencia (48h R38).}
+  \label{fig:diag_flujo_correccion}
+\end{figure}
+
+\subsection{Propósito y alcance}
+Especifica la lógica de control del procedimiento reglado de corrección de marcas establecido en el artículo 40 de la R38,
+asegurando el cumplimiento de la regla de no perjuicio al trabajador y el cómputo riguroso de la caducidad legal en 48 horas.
+
+\subsection{Guía de lectura paso a paso}
+\begin{enumerate}
+  \item El empleador detecta una omisión o inconsistencia y formula una solicitud de corrección con causa legal justificada.
+  \item El sistema evalúa la regla de no perjuicio (ATT-06): si se modifica la entrada, esta solo puede adelantarse; si se modifica
+    la salida, solo puede postergarse. Las solicitudes desfavorables son rechazadas de inmediato.
+  \item La propuesta se notifica simultáneamente mediante correo electrónico y notificación emergente en la app del dependiente.
+  \item Se inicia un temporizador inmutable de 48 horas.
+  \item Si el trabajador acepta expresamente la propuesta, la marca pasa al estado \texttt{ACCEPTED}.
+  \item Si transcurren las 48 horas sin pronunciamiento del trabajador, la corrección se consolida automáticamente (\texttt{CONSOLIDATED}).
+  \item Si el trabajador se opone formalmente dentro del plazo, la solicitud se marca como rechazada (\texttt{OPPOSED}) y el registro
+    original de asistencia se mantiene plenamente vigente.
+\end{enumerate}
+
+\clearpage
+\section{Máquina de Estados: Ciclo de Vida de la Marca}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{estados-marca-asistencia.png}
+  \caption{Máquina de Estados Finitos: Ciclo de Vida de la Marca de Asistencia.}
+  \label{fig:diag_estados_marca}
+\end{figure}
+
+\subsection{Propósito y alcance}
+Representa el ciclo de vida inmutable de una marca de asistencia laboral, modelando sus transiciones de estado desde la captura en el endpoint
+hasta su consolidación definitiva o corrección reglada.
+
+\subsection{Elementos y transiciones modeladas}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}p{2.5cm} >{\raggedright\arraybackslash}p{\dimexpr\textwidth-5.7cm-4\tabcolsep\relax}@{}}
+\toprule
+\rowcolor{raysacrow}\sffamily\bfseries Estado & \sffamily\bfseries Ubicación & \sffamily\bfseries Condición y Significado Legal \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\textbf{\texttt{Capturada / Local}} & Cliente & Marca confirmada con PIN en memoria y encolada en SQLite local. \\
+\addlinespace
+\textbf{\texttt{Encolada Offline}} & SQLite WAL & Marca retenida en disco local ante ausencia de enlace de red (bandera \texttt{offline: true}). \\
+\addlinespace
+\textbf{\texttt{Transmitida (Online)}} & API / Servidor & Marca confirmada por la API central, con sello de tiempo oficial y hash definitivo emitido. \\
+\addlinespace
+\textbf{\texttt{Comprobante Emitido}} & API / Correo & Comprobante oficial despachado al correo personal del trabajador e indexado para consulta pública. \\
+\addlinespace
+\textbf{\texttt{En Corrección (48h)}} & API & Registro sujeto a propuesta patronal de modificación bajo el procedimiento del artículo 40 de la R38. \\
+\addlinespace
+\textbf{\texttt{Consolidada}} & Historial R38 & Registro inalterable definitivo conservado durante 5 años para efectos de auditoría y fiscalización laboral. \\
+\end{longtable}
+
+\clearpage
+\section{Arquitectura de Despliegue Multiplataforma}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{despliegue.png}
+  \caption{Arquitectura de Despliegue Físico Multiplataforma — BlindMetrics Apps.}
+  \label{fig:diag_despliegue}
+\end{figure}
+
+\subsection{Propósito y alcance}
+Describe el empaquetado y la ejecución de las aplicaciones de escritorio en los tres sistemas operativos soportados
+(macOS, Microsoft Windows y Linux), ilustrando la utilización de los componentes nativos de renderizado web y almacén seguro de claves.
+
+\subsection{Elementos modelados por plataforma}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}p{3.5cm} >{\raggedright\arraybackslash}p{\dimexpr\textwidth-6.5cm-4\tabcolsep\relax}@{}}
+\toprule
+\rowcolor{raysacrow}\sffamily\bfseries Sistema Operativo & \sffamily\bfseries Renderizador Web (Tauri) & \sffamily\bfseries Almacén Seguro y Notificaciones \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\textbf{macOS} (arm64 / x86\_64) & WebKit nativo (WKWebView) & Apple Keychain Services API, notificaciones del Centro de Control de macOS y soporte Retina. \\
+\addlinespace
+\textbf{Windows} (x64) & Microsoft Edge WebView2 & Windows Credential Manager API, notificaciones nativas de Windows Toast y bandeja del sistema Win32. \\
+\addlinespace
+\textbf{Linux} (deb / AppImage) & WebKitGTK 4.1 & D-Bus Secret Service API (GNOME Keyring / KWallet), notificaciones \texttt{notify-rust} e icono de bandeja GTK3. \\
+\end{longtable}
+
+\clearpage
+\section{Integración en el Ecosistema BlindMetrics y raysac}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{ecosistema.png}
+  \caption{Integración de BlindMetrics Apps con el Ecosistema Telemetry y raysac.}
+  \label{fig:diag_ecosistema}
+\end{figure}
+
+\subsection{Propósito y alcance}
+Establece la relación de \texttt{blindmetrics-apps} dentro de la plataforma corporativa global \textbf{raysac}, visualizando las fronteras
+de datos compartidas con los sistemas de remuneraciones, recursos humanos y facturación electrónica.
+
+\subsection{Límites y flujos de interoperabilidad}
+\begin{itemize}
+  \item \textbf{Cálculo de Jornadas y Remuneraciones:} los reportes de determinación horaria emitidos por la consola de administración
+    alimentan de manera directa los motores de cálculo de remuneraciones y cotizaciones previsionales (\texttt{previred-cotizaciones}),
+    proporcionando la base objetiva y certificada de sobretiempos y atrasos.
+  \item \textbf{Fiscalización DT y Servicios Tributarios:} las marcas firmadas y los reportes de incidentes se sincronizan con las plataformas
+    de cumplimiento regulatorio, garantizando que la empresa mantenga una postura de auditoría intachable ante la Dirección del Trabajo y el SII.
+\end{itemize}
+
+\clearpage
+\section{Matriz de trazabilidad técnica}
+
+La Tabla~\ref{tab:trazabilidad} vincula de manera explícita cada uno de los 11 diagramas modelados con los requerimientos normativos
+y de ingeniería del repositorio \texttt{blindmetrics-apps}.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l p{4.2cm} p{3.2cm} X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Diagrama} & \textbf{Archivo Fuente} & \textbf{Requerimientos Cubiertos} & \textbf{Componentes de Código Asociados} \\
+\midrule
+Contexto & \texttt{contexto.puml} & ATT-01, ATT-07, SEC-01 & \texttt{worker-client}, \texttt{admin-client}, \texttt{telemetry-api} \\
+Componentes & \texttt{componentes.puml} & PROC-01..04, SEC-03..06 & \texttt{agent-ipc}, \texttt{telemetry-agent}, \texttt{agent-ui-core} \\
+Casos de Uso & \texttt{casos-de-uso.puml} & ATT-01..08, DP-08..11 & \texttt{admin-client/src}, \texttt{worker-client/src} \\
+Clases de Dominio & \texttt{clases-dominio.puml} & ATT-03, LEG-02, SEC-02 & \texttt{telemetry-crypto-core}, \texttt{agent-ipc} \\
+Modelo de Datos & \texttt{modelo-datos.puml} & ATT-04, SEC-12, SEC-13 & \texttt{offline\_queue.rs}, \texttt{backup\_v2.rs} \\
+Secuencia Marcado & \texttt{secuencia-marcado-asistencia.puml} & ATT-01..04, R38 art. 8 & \texttt{attendance/mod.rs}, \texttt{telemetry-crypto-core} \\
+Secuencia Enrolamiento & \texttt{secuencia-enrolamiento-trabajador.puml} & SEC-07, SEC-08, LEG-01 & \texttt{enrollment.rs}, \texttt{pin.rs}, \texttt{keyring} \\
+Flujo Corrección & \texttt{flujo-correccion-asistencia.puml} & ATT-05, ATT-06, R38 art. 40 & \texttt{CorrectionsView.tsx}, \texttt{commands/attendance.rs} \\
+Estados de Marca & \texttt{estados-marca-asistencia.puml} & ATT-03..05, R38 art. 10 & \texttt{CanonicalMark}, \texttt{offline\_queue.rs} \\
+Despliegue & \texttt{despliegue.puml} & PROC-01, SEC-03, PLAT-01 & \texttt{tauri.conf.json}, \texttt{tray.rs}, \texttt{.github/workflows} \\
+Ecosistema & \texttt{ecosistema.puml} & LEG-04, R38 art. 22 & \texttt{blindmetrics-api}, \texttt{blindmetrics-web} \\
+\bottomrule
+\end{tabularx}
+\caption{Matriz de trazabilidad integral entre diagramas, requisitos y módulos de código.}
+\label{tab:trazabilidad}
+\end{table}
+
+\end{document}

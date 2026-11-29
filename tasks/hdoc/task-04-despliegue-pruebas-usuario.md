@@ -30,7 +30,7 @@ Repositorio: `blindmetrics-apps` (tipo: apps; API HTTP: no; interfaz de usuario:
   repositorio (Cargo.toml/package.json, migraciones, código, CI, `.env.example`, `tasks/`). Lo no implementado se
   declara "planificado (TASK-XXX)". Cifras legales (tasas, topes, plazos) con fuente y fecha.
 - No cambies código de producto (salvo lo que pida explícitamente esta tarea). No borres contenido: mover sí.
-- Corre `docs/build-docs.sh` y `docs/build-docs.sh --check`; los PDF/DOCX/PNG/SVG generados se commitean.
+- Corre `docs/build-docs.sh` y `docs/build-docs.sh --check`; los diagramas PNG/SVG generados se commitean. Los PDF/DOCX no se versionan (se generan localmente para revisar y los publica CI en la release `docs-latest`).
 - Revisa visualmente al menos la primera y una página interior de cada PDF (convierte a PNG si necesitas mirar)
   para detectar texto desbordado, figuras ilegibles o caracteres rotos; corrige antes de commitear.
 
