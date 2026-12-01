@@ -1,0 +1,47 @@
+@startuml pantallas-administrador
+!include ../../plantilla/estilo.puml
+title Flujo de pantallas: consola del administrador (admin-client)
+
+[*] --> A1
+state "A1 Inicio de sesión / Crear cuenta\n(correo y contraseña, o Google)" as A1
+state "T1 Términos del empleador" as T1
+state "L2 Suscripción bloqueada" as L2
+state "O1 Nombre de la organización" as O1
+state "K Llave de cifrado\n(crear, recuperar o resolver conflicto)" as K
+state "Tablero principal y enrolamiento" as D
+state "Nuevo trabajador" as W2
+state "Código y QR de vinculación" as W3
+state "Detalle del trabajador" as W4
+state "Asistencia en vivo" as AS1
+state "Marcas y correcciones" as AS2
+state "Reportes legales (R38)" as AS3
+state "Empresa" as P1
+state "Bóveda y cumplimiento" as S
+state "Bloqueo automático" as L
+
+A1 --> T1 : sesión iniciada
+T1 --> L2 : suscripción SUSPENDED o CANCELLED
+L2 --> A1 : Cerrar sesión
+L2 --> T1 : Ya pagué, verificar de nuevo
+T1 --> O1 : falta la organización
+T1 --> K : términos aceptados
+O1 --> K
+K --> D : llave lista
+D --> W2 : Nuevo Trabajador
+W2 --> W3 : Crear y Generar Enrolamiento
+D --> W4 : clic en un trabajador
+W4 --> W3 : Generar código / Mover a equipo nuevo
+D --> AS1
+D --> AS2
+D --> AS3
+D --> P1
+D --> S
+AS1 --> AS2 : detalle de un trabajador
+D --> L : inactividad o botón Bloquear
+L --> D : contraseña correcta
+L --> A1 : 5 intentos fallidos o Cerrar sesión
+note right of L2
+  Los reportes de asistencia
+  siguen disponibles en lectura (BILL-04).
+end note
+@enduml

@@ -1,0 +1,532 @@
+\documentclass{../../plantilla/raysac-informe}
+
+\producto{blindmetrics-apps}
+\titulo{Documento de Despliegue: Compilación, Firma, Distribución, Datos Locales, Respaldos y Runbook de Incidentes}
+\titulocorto{Documento de Despliegue}
+\version{0.1.0}
+\fecha{2026-12-01}
+\clasificacion{Uso interno}
+\autor{raysac}
+
+\usepackage{float}
+
+\begin{document}
+
+\portada
+
+\begin{controlversiones}
+  \cvfila{0.1.0}{2026-12-01}{raysac}{Versión inicial (HDOC-04). Qué se despliega y dónde, variables y secretos, compuertas de compilación, primer despliegue paso a paso, instalación en los equipos, datos locales y su evolución, respaldos, monitoreo, retroceso y runbook de incidentes. Todo dato proviene de la lectura del repositorio (commit f12f821 y árbol de trabajo de la rama dev/hdoc-04) y de la ejecución local del 2026-12-01.}
+\end{controlversiones}
+
+\avisolegalestandar
+
+\begin{nota}
+  Este repositorio contiene las dos aplicaciones de escritorio. El servidor (\texttt{telemetry-api}) y el portal (\texttt{telemetry-web}) viven en
+  repositorios hermanos que este documento no pudo leer. Lo que depende de ellos se marca \emph{Servidor} y se cita desde
+  \texttt{.ai-context/\allowbreak{}} sin verificar. Lo que el repositorio no implementa se declara \emph{no implementado} o \emph{planificado} con su tarea.
+\end{nota}
+
+\clearpage
+\preliminares
+
+%% ====================================================================
+\section{Resumen ejecutivo}
+
+\subsection{Qué se despliega}
+El repositorio produce dos instaladores de escritorio: la consola del administrador (\texttt{admin-client}, identificador \texttt{com.telemetry.admin})
+y la aplicación del trabajador (\texttt{worker-client}, identificador \texttt{com.telemetry.worker}), que lleva incluido el servicio en segundo plano
+\texttt{telemetry-agent} como binario auxiliar (\emph{sidecar}). No hay servidores propios en este repositorio: no existen \texttt{Dockerfile}, manifiestos de
+Fly.io ni de otro proveedor, ni migraciones de base de datos de servidor. La infraestructura que ejecuta este repositorio es \textbf{GitHub Actions}
+(compilación, firma y borrador de release) y los equipos de los usuarios.
+
+\subsection{Cómo se despliega}
+Una etiqueta \texttt{v*} dispara \texttt{.github/\allowbreak{}workflows/\allowbreak{}release.yml}: una verificación previa, cuatro compilaciones en paralelo
+(macOS Apple Silicon, macOS Intel, Windows x64 y Linux x64) y un borrador de release con \texttt{SHA256SUMS.txt}. El dueño revisa y publica el borrador
+a mano (Figura~\ref{fig:liberacion}).
+
+\subsection{Lo que hay que saber antes del primer despliegue}
+\begin{enumerate}
+  \item \textbf{Hoy no se puede generar un instalador de producción.} Las compilaciones \texttt{release} fallan mientras los tres textos legales
+    (\texttt{terminos-trabajador.md}, \texttt{terminos-empleador.md} y \texttt{politica-privacidad.md}) contengan marcadores entre corchetes como
+    \texttt{[RUT]} o \texttt{[RAZÓN SOCIAL DEL PROVEEDOR]} (regla LEG-06). Los tres archivos se declaran \emph{borrador pendiente de revisión legal}.
+    La tarea TASK-INT-07 verificó este fallo con código de salida 101.
+  \item \textbf{La URL del servidor se fija al compilar.} \texttt{TELEMETRY\_API\_URL} debe ser \texttt{https://} y terminar en \texttt{/api/v1}; un instalador no
+    puede apuntar a otro servidor (SEC-10).
+  \item \textbf{No hay firma verificable para Windows ni actualizador automático.} Ver las brechas D-01 y D-05 en la sección~\ref{sec:brechas}.
+  \item \textbf{El servicio del trabajador no se inicia solo al encender el equipo.} La especificación lo pide, pero el código no lo implementa (brecha D-06).
+\end{enumerate}
+
+%% ====================================================================
+\section{Alcance y componentes desplegables}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.2cm}}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Componente} & \textbf{Qué es y dónde vive} & \textbf{Quién lo despliega} \\
+\midrule
+Consola del administrador & \texttt{admin-client/\allowbreak{}} (Tauri 2 + React). Paquete \texttt{admin-client-core}. Producto \texttt{Telemetry Admin}. & Este repositorio (release.yml) \\
+Aplicación del trabajador: ventana & \texttt{worker-client/\allowbreak{}src-tauri/\allowbreak{}} + React. Paquete \texttt{agent-ui-core}. Producto \texttt{Telemetry Worker}, binario \texttt{telemetry-worker}. & Este repositorio \\
+Aplicación del trabajador: servicio & \texttt{worker-client/\allowbreak{}service/\allowbreak{}}. Paquete \texttt{agent}, binario \texttt{telemetry-agent}. Se empaqueta como \texttt{externalBin} dentro del instalador de la ventana. & Este repositorio \\
+Protocolo local & \texttt{worker-client/\allowbreak{}ipc/\allowbreak{}} (\texttt{agent-ipc}). Biblioteca, no se despliega sola. & Este repositorio \\
+Criptografía compartida & \texttt{telemetry-crypto-core/\allowbreak{}}. Biblioteca. & Este repositorio \\
+Servidor API (\emph{Servidor}) & \texttt{telemetry-api}: Rust (Axum, SQLx) y PostgreSQL según el README. Contrato v3 descrito en \texttt{.ai-context/\allowbreak{}api-contract.md}. & Repositorio hermano; no verificado aquí \\
+Portal web (\emph{Servidor}) & \texttt{telemetry-web}: pasarela de pago, verificación pública de comprobantes y portal de fiscalización. & Repositorio hermano; no verificado aquí \\
+Proveedor de identidad & Google OAuth 2.0 para el inicio de sesión del administrador (cliente de tipo \emph{Desktop app}). & Consola de Google Cloud del dueño \\
+\bottomrule
+\end{tabularx}
+\caption{Componentes que intervienen en el despliegue.}
+\label{tab:componentes}
+\end{table}
+
+El diagrama de despliegue del repositorio (Figura~\ref{fig:despliegue}) muestra los equipos del trabajador y del administrador, el servidor y los
+servicios externos. Sus nombres de proveedor de alojamiento del servidor (\emph{Fly.io / AWS}, \emph{Vercel / Cloudflare}) son ilustrativos: ningún archivo de este
+repositorio los configura.
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=0.80\textheight,angle=90]{despliegue.png}
+  \caption{Diagrama de despliegue de BlindMetrics Apps (\texttt{despliegue.puml}).}
+  \label{fig:despliegue}
+\end{figure}
+
+%% ====================================================================
+\section{Infraestructura de compilación}
+
+\subsection{Herramientas}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.0cm} >{\raggedright\arraybackslash}p{3.9cm} >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Herramienta} & \textbf{Versión} & \textbf{Dónde se fija o se observó} \\
+\midrule
+Rust (edición 2021, MSRV 1.75) & \texttt{rustc} 1.99.1 en el equipo de desarrollo & Flujos de GitHub usan \texttt{dtolnay/\allowbreak{}rust-toolchain@stable}: sin versión fija \\
+Node.js & 22 en los flujos; 26.12.1 en el equipo de desarrollo & \texttt{actions/\allowbreak{}setup-node@v4} con \texttt{node-version: 22} \\
+npm & 11.20.0 en el equipo de desarrollo & Sin versión fija en los flujos \\
+Tauri (crate) & 2.12.0 & \texttt{Cargo.lock}; \texttt{tauri-build} 2.7.0 \\
+Tauri CLI & 2.12.0 (admin) y 2.12.2 (trabajador) & \texttt{package.json}: \texttt{\^{}2.12.0}; versión instalada en \texttt{node\_modules} \\
+Vite & 8.3.2 (admin) y 8.3.4 (trabajador) & \texttt{package.json}: \texttt{\^{}8.3.2} \\
+TypeScript & 5.9.3 & \texttt{package.json}: \texttt{\^{}5.3.3} \\
+Ejecutores de GitHub & \texttt{ubuntu-24.04}, \texttt{macos-latest}, \texttt{windows-latest} & \texttt{ci.yml} y \texttt{release.yml} \\
+\bottomrule
+\end{tabularx}
+\caption{Herramientas de compilación. Las versiones de Rust, Node y npm de los flujos no están fijadas (brecha D-04).}
+\label{tab:herramientas}
+\end{table}
+
+\subsection{Flujos de GitHub Actions}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{1.9cm} >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Flujo} & \textbf{Se activa con} & \textbf{Qué hace} \\
+\midrule
+\texttt{ci.yml} & Solicitud de extracción; empuje a \texttt{main} y \texttt{develop-AGENTS}; manual & Un trabajo en \texttt{ubuntu-24.04}: instala paquetes del sistema, \texttt{cargo fmt --all --check}, \texttt{cargo clippy --workspace --all-targets -- -D warnings}, \texttt{cargo test --workspace}, y \texttt{npm ci}, \texttt{npm run build} y \texttt{npm test} en ambas aplicaciones. Permisos: solo lectura. \\
+\texttt{release.yml} & Etiqueta \texttt{v*}; manual con campo \texttt{tag} & Verificación previa, matriz de cuatro destinos, borrador de release (sección~\ref{sec:release}). \\
+\texttt{docs.yml} & Empuje a \texttt{develop-AGENTS} que cambie \texttt{docs/} o el propio flujo; manual & Compila los informes PDF y DOCX con Tectonic 0.17.0, Pandoc 3.12.1 y PlantUML 1.2025.4, y los publica en la release \texttt{docs-latest}. \\
+\bottomrule
+\end{tabularx}
+\caption{Flujos de GitHub Actions del repositorio.}
+\label{tab:flujos}
+\end{table}
+
+\subsection{Paquetes del sistema en Linux}
+{\raggedright Los flujos instalan (Ubuntu 24.04): \texttt{build-essential}, \texttt{pkg-config}, \texttt{libssl-dev}, \texttt{libgtk-3-dev}, \texttt{libwebkit2gtk-4.1-dev},
+\texttt{libayatana-appindicator3-dev}, \texttt{librsvg2-dev}, \texttt{libxdo-dev}, \texttt{libxtst-dev}, \texttt{libx11-dev}, \texttt{libxcb1-dev},
+\texttt{libxrandr-dev}, \texttt{libxkbcommon-dev}, \texttt{libdbus-1-dev}, \texttt{libegl1-mesa-dev}, \texttt{libwayland-dev}, \texttt{libgbm-dev},
+\texttt{libdrm-dev}, \texttt{libpipewire-0.3-dev} y \texttt{libclang-dev}. El README lista una variante sin cuatro de ellos (\texttt{libegl1-mesa-dev},
+\texttt{libwayland-dev}, \texttt{libgbm-dev} y \texttt{libdrm-dev}); los flujos son la referencia que se ejecuta.\par}
+
+%% ====================================================================
+\section{Variables de entorno y secretos}
+\label{sec:variables}
+
+\subsection{Variables del producto}
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Variable} & \textbf{Cuándo se lee} & \textbf{Efecto y reglas (archivo que la lee)} \\
+\midrule
+\texttt{TELEMETRY\_\allowbreak{}API\_URL} & Compilación & Servidor fijo del instalador. En \texttt{release} es obligatoria, debe empezar con \texttt{https://}; se le quita la barra final. En depuración vale \texttt{http://localhost:8080/api/v1} si falta. Se lee del entorno y, si no está, de \texttt{admin-client/\allowbreak{}.env} o de \texttt{worker-client/\allowbreak{}service/\allowbreak{}.env} (\texttt{build.rs} de cada aplicación; el de la ventana del trabajador no la usa porque la ventana no llama a la API). \\
+\texttt{WORKER\_\allowbreak{}FLUSH\_\allowbreak{}INTERVAL} & Ejecución, solo al crear \texttt{config.json} por primera vez & Segundos entre vaciados de la cola de telemetría. Acepta enteros $\geq 5$; otro valor se ignora y queda 30. Un \texttt{config.json} existente no se modifica (\texttt{agent/\allowbreak{}config.rs}). \\
+\texttt{ADMIN\_\allowbreak{}GOOGLE\_\allowbreak{}CLIENT\_\allowbreak{}ID} y \texttt{ADMIN\_\allowbreak{}GOOGLE\_\allowbreak{}CLIENT\_\allowbreak{}SECRET} & Ejecución; si faltan, el valor incrustado al compilar & Habilitan \emph{Continuar con Google}. Si el identificador está vacío el botón se deshabilita con una explicación (\texttt{google\_oauth.rs}). \\
+\texttt{RUST\_\allowbreak{}LOG} & Ejecución & Nivel de registro de \texttt{tracing} en el servicio, la ventana y la consola (\texttt{EnvFilter::from\_default\_env}). Sin la variable solo se registran errores. \\
+\texttt{TELEMETRY\_\allowbreak{}RUNTIME\_\allowbreak{}DIR} & Ejecución & Reemplaza el directorio de ejecución del socket y del token IPC (\texttt{agent-ipc}). Para pruebas y diagnóstico. \\
+\texttt{TELEMETRY\_\allowbreak{}AGENT\_\allowbreak{}BIN} & Ejecución & Reemplazo de desarrollo de la ruta del servicio que lanza la ventana (\texttt{agent-ui-core}). \\
+\texttt{TELEMETRY\_\allowbreak{}WORKER\_\allowbreak{}UI\_\allowbreak{}BIN} & Ejecución & Reemplazo de desarrollo de la ruta de la ventana que abre la bandeja (\texttt{agent}). \\
+\texttt{VITE\_\allowbreak{}DEMO\_\allowbreak{}MODE} & Compilación de la interfaz & Con \texttt{true} la interfaz usa datos ficticios en memoria. Prohibido en producción (SEC-06). \\
+\texttt{TAURI\_\allowbreak{}ENV\_\allowbreak{}TARGET\_\allowbreak{}TRIPLE} y \texttt{TAURI\_\allowbreak{}ENV\_\allowbreak{}DEBUG} & Compilación & Las define Tauri para \texttt{npm run sidecar}: elige el destino y el perfil del servicio. \\
+\texttt{TELEMETRY\_\allowbreak{}LIVE\_\allowbreak{}API\_\allowbreak{}URL} & Pruebas & Obligatoria con la característica \texttt{live-api}; apunta a una API real de pruebas. \\
+\bottomrule
+\end{tabularx}
+\caption{Variables que el código lee realmente.}
+\label{tab:variables}
+\end{table}
+
+\subsection{Variables de \texttt{.env.example} que ningún código lee}
+\texttt{.env.example} incluye tres variables sin efecto: \texttt{ADMIN\_API\_URL}, \texttt{VITE\_API\_URL} y \texttt{ADMIN\_AUTO\_LOCK\_MINUTES}. Una búsqueda en
+los \texttt{.rs}, \texttt{.ts}, \texttt{.tsx}, \texttt{.mjs} y \texttt{.json} del repositorio no las encuentra. El tiempo de bloqueo automático del administrador se elige en
+la interfaz (5, 10, 15 o 30 minutos; valor inicial de 5), no con una variable. Se recomienda retirarlas del archivo de ejemplo para no inducir a error (brecha D-08).
+
+\subsection{Variables y secretos de GitHub}
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.9cm} l >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Nombre} & \textbf{Tipo} & \textbf{Uso en \texttt{release.yml}} \\
+\midrule
+\texttt{TELEMETRY\_API\_URL} & Variable o secreto & Verificación previa (formato \texttt{https://}) y compilación de ambas aplicaciones. \\
+\texttt{APPLE\_CERTIFICATE}, \texttt{APPLE\_CERTIFICATE\_PASSWORD}, \texttt{APPLE\_SIGNING\_IDENTITY} & Secretos & Firma en macOS. Tauri CLI lee estas variables (documentación de Tauri 2, \emph{macOS Code Signing}). \\
+\texttt{APPLE\_ID}, \texttt{APPLE\_PASSWORD}, \texttt{APPLE\_TEAM\_ID} & Secretos & Notarización en macOS (misma documentación). \\
+\texttt{WINDOWS\_CERTIFICATE}, \texttt{WINDOWS\_CERTIFICATE\_PASSWORD} & Secretos & Se pasan al entorno, pero el flujo no los importa al almacén de certificados ni \texttt{tauri.conf.json} define \texttt{certificateThumbprint}; ver D-01. \\
+\texttt{TAURI\_SIGNING\_PRIVATE\_KEY} y \texttt{TAURI\_SIGNING\_PRIVATE\_KEY\_PASSWORD} & Secretos & Firma del actualizador de Tauri. El repositorio no incluye el complemento de actualización, así que no tienen efecto hoy. \\
+\texttt{ADMIN\_GOOGLE\_CLIENT\_ID}, \texttt{ADMIN\_GOOGLE\_CLIENT\_SECRET} & Secreto o variable & Se incrustan en la consola del administrador al compilar. \\
+\texttt{GITHUB\_TOKEN} & Automático & Publica el borrador (permiso \texttt{contents: write} solo en ese trabajo). \\
+\bottomrule
+\end{tabularx}
+\caption{Variables y secretos que usa el flujo de liberación.}
+\label{tab:secretos}
+\end{table}
+
+Una prueba estática del trabajador (\texttt{worker-client/\allowbreak{}test/\allowbreak{}workflows.test.mjs}) verifica que los flujos no contengan secretos ni URL falsas escritos en el archivo.
+Las demás reglas de manejo de secretos (llavero del sistema, ausencia en la ventana web) están en el Informe de Seguridad.
+
+%% ====================================================================
+\section{Compuertas de compilación}
+\label{sec:compuertas}
+
+Las compilaciones \texttt{release} se niegan a producir un instalador en estos casos. Las compuertas viven en los \texttt{build.rs}, no en los flujos, de modo que valen también para
+una compilación local.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{1.5cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Regla} & \textbf{Condición que falla} & \textbf{Dónde} \\
+\midrule
+SEC-10 & \texttt{TELEMETRY\_API\_URL} vacía o que no empieza con \texttt{https://} (\texttt{panic!} del \texttt{build.rs}) & \texttt{admin-client/\allowbreak{}src-tauri/\allowbreak{}build.rs} y \texttt{worker-client/\allowbreak{}service/\allowbreak{}build.rs} \\
+LEG-06 & Algún texto legal contiene un marcador entre corchetes que empieza con mayúscula (\texttt{find\_placeholders}); excluye enlaces Markdown y casillas & Administrador: \texttt{terminos-empleador.md} y \texttt{politica-privacidad.md}. Servicio del trabajador: \texttt{terminos-trabajador.md} y \texttt{politica-privacidad.md}. \\
+Sidecar & El archivo \texttt{binaries/\allowbreak{}telemetry-agent-<triple>} falta o es el sustituto de depuración & \texttt{worker-client/\allowbreak{}src-tauri/\allowbreak{}build.rs}. \texttt{npm run sidecar} lo construye y copia. \\
+\bottomrule
+\end{tabularx}
+\caption{Compuertas de compilación en modo \texttt{release}.}
+\label{tab:compuertas}
+\end{table}
+
+\subsection{Marcadores pendientes hoy}
+Lectura del 2026-12-01 de \texttt{docs/\allowbreak{}md/\allowbreak{}legal/\allowbreak{}} (no se editaron los textos: cambiar una coma cambia su hash):
+\begin{itemize}
+  \item \texttt{terminos-trabajador.md}: \texttt{[RAZÓN SOCIAL DEL PROVEEDOR]}, \texttt{[RUT]}, \texttt{[DOMICILIO]}, \texttt{[CORREO DE CONTACTO]},
+    \texttt{[URL DEL PORTAL]}, \texttt{[URL DE VERIFICACIÓN]} y \texttt{[MIENTRAS NO EXISTA AUTORIZACIÓN:]}.
+  \item \texttt{terminos-empleador.md}: los mismos datos del proveedor más \texttt{[CIUDAD]}, \texttt{[PLAZO A DEFINIR POR EL DUEÑO]},
+    \texttt{[LÍMITE DE RESPONSABILIDAD A DEFINIR CON ABOGADO]} y dos \texttt{[N]}.
+  \item \texttt{politica-privacidad.md}: datos del proveedor y \texttt{[LISTA A COMPLETAR]} (subencargados).
+\end{itemize}
+El párrafo \texttt{[MIENTRAS NO EXISTA AUTORIZACIÓN:]} se mantiene hasta que exista un Ordinario de la Dirección del Trabajo (LEG-07); su resolución es una
+decisión del dueño y de un abogado, no del equipo técnico.
+
+%% ====================================================================
+\section{Liberación de instaladores}
+\label{sec:release}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{flujo-liberacion.png}
+  \caption{Flujo de liberación (\texttt{flujo-liberacion.puml}, fuente: \texttt{.github/\allowbreak{}workflows/\allowbreak{}release.yml}).}
+  \label{fig:liberacion}
+\end{figure}
+
+\subsection{Etapas}
+\begin{enumerate}
+  \item \textbf{Verificación previa} (\texttt{pre-check}, Ubuntu 24.04). Rechaza una \texttt{TELEMETRY\_API\_URL} vacía o sin \texttt{https://} y ejecuta
+    \texttt{cargo test -p telemetry-crypto-core}. No ejecuta Clippy, ni las pruebas de los demás paquetes, ni las de las interfaces: eso lo hace \texttt{ci.yml} en la rama (brecha D-07).
+  \item \textbf{Compilación} (\texttt{build-installers}, cuatro destinos, \texttt{fail-fast: false}). En cada uno: \texttt{npm ci} y \texttt{npm run tauri build -- --target <triple>}
+    primero en \texttt{admin-client} y luego en \texttt{worker-client}. En Linux solo se generan los paquetes \texttt{deb} y \texttt{appimage}.
+    La compilación del trabajador ejecuta \texttt{npm run sidecar} antes de la interfaz y compila \texttt{telemetry-agent} en modo \texttt{release} para el destino pedido.
+  \item \textbf{Reunión de artefactos.} Copia a \texttt{dist-artifacts/} los archivos \texttt{.dmg}, \texttt{.app.tar.gz}, \texttt{.deb}, \texttt{.AppImage}, \texttt{.msi} y
+    \texttt{-setup.exe}. A los \texttt{.app.tar.gz} sin el triple de destino en el nombre se les agrega, para que los dos destinos de macOS no se pisen.
+  \item \textbf{Borrador} (\texttt{release-draft}). Descarga los artefactos, calcula \texttt{SHA256SUMS.txt} con \texttt{LC\_ALL=C sha256sum *} y crea la release en borrador
+    (\texttt{draft: true}, \texttt{prerelease: false}). Si no se pudo determinar una etiqueta (por ejemplo, ejecución manual desde \texttt{main}), usa \texttt{v0.1.0}.
+\end{enumerate}
+
+\subsection{Artefactos esperados}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Sistema} & \textbf{Formatos que recoge el flujo} \\
+\midrule
+macOS (aarch64 y x86\_64) & \texttt{.dmg} y \texttt{.app.tar.gz} \\
+Windows x64 & \texttt{.msi} y \texttt{-setup.exe} (los formatos \texttt{targets: all} de Tauri en Windows) \\
+Linux x64 & \texttt{.deb} y \texttt{.AppImage} (se pide \texttt{--bundles deb,appimage}) \\
+\bottomrule
+\end{tabularx}
+\caption{Artefactos por sistema. Nunca se ejecutó el flujo desde este análisis: la lista sale de las reglas de recolección del flujo y de la configuración de Tauri.}
+\label{tab:artefactos}
+\end{table}
+
+\subsection{Compilación local}
+Sirve para probar una configuración antes de usar GitHub. Requiere los paquetes de la sección~\ref{sec:variables} y los textos legales completos.
+\begin{lstlisting}[language=bash,caption={Instaladores locales (desde la raíz del repositorio)}]
+export TELEMETRY_API_URL=https://api.ejemplo.invalid/api/v1   # URL real, https
+cd worker-client && npm ci && npm run app:build   # construye el servicio y el instalador
+cd ../admin-client && npm ci && npm run app:build
+# Resultado: target/release/bundle/ (dmg, deb, AppImage, msi segun el sistema)
+\end{lstlisting}
+En desarrollo, \texttt{npm run app:dev} usa la URL de depuración y los textos con marcadores sin fallar.
+
+%% ====================================================================
+\section{Primer despliegue paso a paso}
+\label{sec:primero}
+
+\begin{enumerate}
+  \item \textbf{Servidor listo (\emph{Servidor}).} \texttt{telemetry-api} desplegado con HTTPS, base de datos PostgreSQL y las migraciones aplicadas según su propio repositorio.
+    Anotar su URL base, que debe terminar en \texttt{/api/v1}. Comprobar \texttt{GET /health} (la sonda que usa \texttt{tools/\allowbreak{}orchestration/\allowbreak{}live-api.sh}).
+  \item \textbf{Google (opcional).} Crear en Google Cloud un cliente OAuth de tipo \emph{Desktop app}. Su identificador también debe figurar en
+    \texttt{GOOGLE\_CLIENT\_ID} de la API (separado por comas con el del portal web), según el comentario de \texttt{.env.example}. Sin esto, la consola funciona con correo y contraseña.
+  \item \textbf{Textos legales.} El dueño completa los marcadores, sube la línea \texttt{**Versión:** AAAA-MM-DD} de cada texto cambiado y los hace revisar por un abogado.
+    Cada cambio altera el hash que se registra en cada aceptación (LEG-04).
+  \item \textbf{GitHub.} Definir la variable \texttt{TELEMETRY\_API\_URL} y los secretos de la Tabla~\ref{tab:secretos}. Decidir antes cómo se firmará Windows (D-01).
+  \item \textbf{Verde en la rama.} Confirmar que \texttt{ci.yml} pasa en \texttt{develop-AGENTS} (formato, Clippy, pruebas Rust, compilación y pruebas de ambas interfaces).
+  \item \textbf{Etiqueta.} Crear y empujar la etiqueta, por ejemplo \texttt{v0.1.0}. Seguir el flujo en la pestaña \emph{Actions}.
+  \item \textbf{Revisar el borrador.} Descargar los instaladores, comparar con \texttt{SHA256SUMS.txt} (\texttt{shasum -a 256 -c SHA256SUMS.txt}) y probar cada sistema operativo.
+  \item \textbf{Prueba de humo en un equipo limpio por sistema.} Seguir los escenarios de aceptación de \texttt{docs/\allowbreak{}md/\allowbreak{}admin-app-spec.md} (\S4 y \S5.5) y de
+    \texttt{docs/\allowbreak{}md/\allowbreak{}worker-app-spec.md} (\S11): registro del administrador, llave y respaldos, trabajador nuevo, vinculación, términos, PIN, una marca con comprobante
+    y una marca sin conexión.
+  \item \textbf{Publicar} el borrador a mano y comunicar la URL de descarga.
+\end{enumerate}
+
+%% ====================================================================
+\section{Instalación y actualización en los equipos}
+
+\subsection{Requisitos por sistema}
+\begin{itemize}
+  \item \textbf{macOS 12 o superior} (Apple Silicon o Intel). Permisos de Accesibilidad y de Grabación de pantalla solo si el trabajador acepta telemetría de ventanas o capturas (PLAT-03).
+  \item \textbf{Windows 10 versión 1809 o superior, o Windows 11}, de 64 bits, con WebView2.
+  \item \textbf{Linux} de 64 bits con X11 o Wayland, un servicio de llavero compatible con Secret Service (\texttt{gnome-keyring} o \texttt{kwallet}) y soporte de AppIndicator para la bandeja.
+\end{itemize}
+
+\subsection{Dónde queda cada dato}
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}p{5.2cm} >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Aplicación} & \textbf{Ubicación} & \textbf{Contenido} \\
+\midrule
+Trabajador & \texttt{<config\_dir>/\allowbreak{}telemetry-worker/\allowbreak{}config.json} & Identificador del equipo y ajustes; sin secretos. En macOS, \texttt{\textasciitilde{}/Library/\allowbreak{}Application Support}; en Linux, \texttt{\textasciitilde{}/.config}; en Windows, \texttt{\%APPDATA\%} (convención del crate \texttt{dirs}). \\
+Trabajador & \texttt{<config\_dir>/\allowbreak{}telemetry-worker/\allowbreak{}offline.db} & SQLite en modo WAL: cola de telemetría cifrada y diario de marcas de asistencia. \\
+Trabajador & Llavero del sistema, servicio \texttt{TelemetryWorker} & Tokens, verificador del PIN, llave pública fijada. \\
+Trabajador & \texttt{<runtime\_dir>/\allowbreak{}telemetry-worker/} & Socket local y \texttt{ipc.token} (0600) en un directorio 0700. Linux: \texttt{XDG\_RUNTIME\_DIR} o \texttt{/tmp/telemetry-worker-<usuario>}; macOS: \texttt{TMPDIR}; Windows: tubería con nombre \texttt{telemetry-worker-<usuario>}. \\
+Administrador & Llavero del sistema, servicio \texttt{TelemetryAdminVault} & Llave privada cifrada (\texttt{admin\_master\_key\_v1}), token de renovación (\texttt{admin\_refresh\_token}), identificador de instalación (\texttt{admin\_device\_id}). \\
+Administrador & Carpeta \emph{Descargas} del usuario & Respaldos \texttt{.tkb} (\texttt{telemetry\_key\_<org>\_<fecha>.tkb}) y reportes exportados; nunca sobrescribe. \\
+\bottomrule
+\end{tabularx}
+\caption{Datos locales de cada aplicación.}
+\label{tab:datos}
+\end{table}
+
+\subsection{Cómo arranca el servicio del trabajador}
+La ventana comprueba el servicio al abrirse. Si no responde, lo lanza (el binario auxiliar queda junto al ejecutable de la ventana), lo desvincula de su salida estándar para que sobreviva al cierre
+de la ventana (PROC-01) y espera hasta 5 segundos el socket. Hay un solo servicio por usuario (si ya hay uno, el segundo sale en silencio). El servicio rechaza la opción \texttt{--headless} (PROC-02).
+\textbf{El repositorio no registra el servicio para iniciar con la sesión del sistema} (ver D-06): hasta que exista esa tarea, el trabajador debe abrir la aplicación después de reiniciar, o el instalador debe
+agregar la entrada de inicio fuera de este repositorio.
+
+\subsection{Actualización}
+No existe actualizador automático: el repositorio no incluye el complemento de actualización de Tauri ni un canal de publicación de versiones. Actualizar es instalar el instalador nuevo sobre el anterior.
+La API puede responder \texttt{409 TERMS\_VERSION\_MISMATCH}; la aplicación pide entonces actualizarla. Cada solicitud envía \texttt{X-App-Version}, que permite al servidor medir
+qué versiones siguen en uso (\emph{Servidor}).
+
+%% ====================================================================
+\section{Datos locales y migraciones}
+
+\subsection{Servidor}
+Las migraciones del servidor pertenecen a \texttt{telemetry-api} (\emph{Servidor}); este repositorio no las contiene. El vínculo entre ambos es la versión del contrato de la API (v3, con la corrección 3.1 de
+la hora efectiva), documentada en \texttt{.ai-context/\allowbreak{}api-contract.md}. Desplegar primero el servidor y después los instaladores evita que una aplicación nueva llame a rutas que no existen.
+
+\subsection{SQLite del trabajador}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Tabla} & \textbf{Mecanismo de creación y evolución} \\
+\midrule
+\texttt{offline\_queue} & \texttt{CREATE TABLE IF NOT EXISTS} y dos \texttt{ALTER TABLE ... ADD COLUMN} (\texttt{client\_timestamp}, \texttt{subcategory}) cuyo error se ignora si la columna ya existe (\texttt{agent/\allowbreak{}io/\allowbreak{}transport.rs}). \\
+\texttt{marks} y \texttt{attendance\_notices} & \texttt{CREATE TABLE IF NOT EXISTS} y comprobación de columnas con \texttt{PRAGMA table\_info} para agregar las que falten (\texttt{agent/\allowbreak{}attendance/\allowbreak{}journal.rs}). Prueba: \texttt{test\_journal\_migration\_is\_idempotent\_and\_survives\_old\_schema}. \\
+\bottomrule
+\end{tabularx}
+\caption{Evolución del esquema local.}
+\label{tab:migraciones}
+\end{table}
+Las migraciones son aditivas e idempotentes. No hay número de versión de esquema (\texttt{user\_version}), ni scripts de retroceso, ni prueba que abra una base creada por una versión \emph{posterior}.
+Si el diario de marcas no se puede abrir, el servicio sigue con una base en memoria durante la sesión y lo registra como error (\texttt{agent/\allowbreak{}main.rs}); las marcas de esa sesión se perderían al cerrar el servicio.
+Esto se recoge como D-03.
+
+%% ====================================================================
+\section{Respaldos y restauración}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.8cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Qué} & \textbf{Respaldo} & \textbf{Restauración} \\
+\midrule
+Llave del administrador & Archivo \texttt{.tkb} v2 (Argon2id y AES-256-GCM, contraseña maestra de al menos 12 caracteres) y, opcionalmente, copia cifrada en el servidor (\texttt{POST /admins/\allowbreak{}me/\allowbreak{}vault/\allowbreak{}setup}). El servidor solo ve el bloque cifrado y los parámetros (SEC-12). & Pantalla de recuperación: \textbf{A} desde archivo (también \texttt{.vault} antiguo) o \textbf{B} desde el servidor con la contraseña maestra. La llave restaurada debe coincidir con la huella registrada (SEC-13). \\
+Contraseña maestra & Ninguno: no se puede recuperar. & Sin contraseña y sin respaldos, la telemetría histórica es ilegible. La asistencia no se afecta. \\
+Datos de asistencia & Residen en el servidor; el trabajador conserva un diario local de sus marcas. & Se reconstruyen desde el servidor (\emph{Servidor}). Las marcas sin enviar solo existen en \texttt{offline.db}. \\
+Marcas pendientes de envío & Archivo \texttt{offline.db} del equipo del trabajador. & Copiar el archivo con el servicio detenido. La aplicación avisa antes de desvincular si hay marcas sin enviar. \\
+Base de datos del servidor & Fuera de este repositorio. & \emph{Servidor}. \\
+\bottomrule
+\end{tabularx}
+\caption{Respaldos y restauración.}
+\label{tab:respaldos}
+\end{table}
+
+\textbf{Recomendación operativa.} Que el administrador guarde el \texttt{.tkb} fuera del equipo (otro disco o una bóveda de contraseñas de la organización) y anote
+dónde está la contraseña maestra. La consola muestra una alerta roja hasta que existe al menos un respaldo.
+
+%% ====================================================================
+\section{Monitoreo y registros}
+
+El repositorio no incluye telemetría de salud de las propias aplicaciones, ni envío de errores, ni métricas hacia un servicio de monitoreo. Lo que existe:
+\begin{itemize}
+  \item \textbf{Pantalla de diagnóstico del trabajador} (Ajustes): versión y tiempo de actividad del servicio, dirección de la API, desfase con la hora del servidor (se avisa si supera 60 s),
+    marcas pendientes, cola de telemetría, último envío correcto, identificador corto del equipo, huella de la llave, bandeja disponible y permisos del sistema.
+  \item \textbf{Bandeja del sistema}: el color resume el estado de la telemetría (verde, amarillo, gris, rojo) y el aviso emergente indica la asistencia.
+  \item \textbf{Registros}: \texttt{tracing} escribe en la salida estándar; no hay archivo de registro propio ni rotación. Con \texttt{RUST\_LOG=info} se ven los eventos principales.
+    Los registros no deben contener PIN, tokens ni llaves (SEC-03, reglas de \texttt{security-model.md}).
+  \item \textbf{Servidor}: cada solicitud lleva \texttt{X-App-Version}; el análisis de errores y de actividad es del servidor (\emph{Servidor}).
+\end{itemize}
+Un registro persistente de eventos para soporte es una mejora posible; no hay tarea creada.
+
+%% ====================================================================
+\section{Retroceso (\emph{rollback})}
+
+\begin{enumerate}
+  \item \textbf{Antes de publicar.} Descartar el borrador. Nada llegó a los usuarios.
+  \item \textbf{Después de publicar.} Retirar la release (o marcarla como \emph{pre-release}) y volver a publicar el instalador anterior, que sigue en la lista de releases de GitHub.
+    El instalador se instala sobre el actual.
+  \item \textbf{Efecto en los datos locales.} Los cambios de esquema de la Tabla~\ref{tab:migraciones} son aditivos, de modo que una versión anterior debería poder leer la base; esto \textbf{no está probado}.
+    Conviene copiar \texttt{offline.db} antes de retroceder.
+  \item \textbf{Efecto en los términos.} Si el servidor ya exige una versión posterior de los textos legales y la aplicación retrocedida embebe una anterior, la aceptación se rechaza
+    (\texttt{409 TERMS\_VERSION\_MISMATCH}); el marcaje no se bloquea (ATT-02).
+  \item \textbf{Cambio de la URL del servidor.} Exige compilar de nuevo: no se puede cambiar en un instalador ya publicado.
+\end{enumerate}
+
+%% ====================================================================
+\section{Runbook de incidentes}
+\label{sec:runbook}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}p{3.5cm}}
+\caption{Incidentes frecuentes, causa probable y acción.}\label{tab:runbook}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{Síntoma} & \textbf{Causa probable} & \textbf{Qué comprobar y hacer} & \textbf{Referencia} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{Síntoma} & \textbf{Causa probable} & \textbf{Qué comprobar y hacer} & \textbf{Referencia} \\
+\midrule
+\endhead
+La ventana del trabajador muestra \emph{Servicio no disponible} & El servicio no está corriendo o no se pudo lanzar & Pulsar \emph{Reintentar} (la ventana lo lanza y espera 5 s). Verificar que \texttt{telemetry-agent} exista junto a la ventana; correr \texttt{telemetry-agent} con \texttt{RUST\_LOG=info} desde una terminal y leer el error. Si hay otro servicio de otro usuario o un socket viejo, revisar el directorio de ejecución. & PROC-01, PROC-04 \\
+No aparece el icono de la bandeja (Linux) & Falta soporte de AppIndicator & El servicio sigue y la asistencia funciona; la telemetría no se inicia. Instalar \texttt{libayatana-appindicator} y reiniciar el servicio. & PROC-02 \\
+Marcas \emph{pendientes de envío} que no se vacían & Sin conexión o API caída; \texttt{429} o \texttt{5xx} & Diagnóstico: dirección de la API, marcas pendientes y desfase. El reintento sigue una espera de 2 s, que se duplica hasta 300 s con variación de 20 \%. Las marcas se conservan; solo se descarta una respuesta \texttt{400} de validación. & ATT-04 \\
+Una marca queda \emph{Hash no coincide} & El hash calculado por el equipo difiere del del servidor & No borrar. Copiar el comprobante, avisar al empleador y escalar al equipo del servidor con el comprobante. & ATT-03 \\
+\texttt{DEVICE\_\allowbreak{}REVOKED} y sesión cerrada & Se revocó el equipo desde otra sesión del administrador & Normal. Vincular de nuevo con un código nuevo. No se intenta renovar. & SEC-14 \\
+Pantalla de suscripción bloqueada (administrador) & \texttt{402 SUBSCRIPTION\_\allowbreak{}SUSPENDED} o \texttt{403 SUBSCRIPTION\_\allowbreak{}CANCELLED} & Abrir el portal desde el botón, pagar y usar \emph{Ya pagué, verificar de nuevo}. Los trabajadores siguen marcando y los reportes quedan en solo lectura. & BILL-02, BILL-04 \\
+Aviso de llave distinta (K2) en la consola & La llave local no coincide con la registrada & No generar una llave nueva. Exportar la llave actual por si descifra datos antiguos y restaurar la registrada desde un respaldo. Generar nueva revoca a todos los trabajadores. & SEC-13, SEC-15 \\
+Olvido de la contraseña maestra & No hay recuperación & Buscar un \texttt{.tkb} antiguo y su contraseña. Si no hay, la telemetría anterior se pierde; crear llave nueva (rotación). & Informe de Seguridad \\
+\emph{Continuar con Google} deshabilitado & El instalador se compiló sin \texttt{ADMIN\_\allowbreak{}GOOGLE\_\allowbreak{}CLIENT\_\allowbreak{}ID} & Usar correo y contraseña o recompilar con el identificador. & SEC-16 \\
+\texttt{ENROLLMENT\_\allowbreak{}LOCKED} al vincular & Demasiados intentos de código & Esperar la cuenta regresiva (\texttt{Retry-After}); si hace falta, generar un código nuevo en la consola. & Contrato v2 \\
+La compilación \texttt{release} falla con exit 101 & Falta \texttt{TELEMETRY\_API\_URL}, no es \texttt{https://}, quedan marcadores legales o falta el sidecar & Leer el mensaje de \texttt{panic!} del \texttt{build.rs}; completar la variable o los textos; ejecutar \texttt{npm run sidecar}. & SEC-10, LEG-06 \\
+El flujo de liberación no genera archivos de Windows firmados & Falta importar el certificado y configurar el \emph{thumbprint} & Ver D-01. & D-01 \\
+\bottomrule
+\end{longtable}
+
+\clearpage
+%% ====================================================================
+\section{Brechas y recomendaciones de despliegue}
+\label{sec:brechas}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.1cm}>{\raggedright\arraybackslash}p{6.3cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{4.0cm}}
+\caption{Brechas detectadas al preparar este documento.}\label{tab:brechas}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{ID} & \textbf{Brecha} & \textbf{Severidad} & \textbf{Acción propuesta} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{ID} & \textbf{Brecha} & \textbf{Severidad} & \textbf{Acción propuesta} \\
+\midrule
+\endhead
+D-01 & Windows: el flujo pasa \texttt{WINDOWS\_CERTIFICATE} al entorno, pero no importa el certificado al almacén ni \texttt{tauri.conf.json} define \texttt{bundle.windows.certificateThumbprint} o \texttt{signCommand}, que son los pasos que documenta Tauri 2 (consultado el 2026-12-01). No hay evidencia de instaladores de Windows firmados. & Alta & Agregar el paso de importación y la configuración, o usar una firma por servicio; probar con una release de prueba. \\
+D-02 & Los textos legales tienen marcadores y están en borrador; la compilación \texttt{release} falla (LEG-06). & Alta (bloquea) & Decisión y datos del dueño; revisión de un abogado. \\
+D-03 & Sin versión de esquema local ni prueba de apertura de una base posterior; si el diario no abre, se usa memoria. & Media & Registrar \texttt{user\_version} y probar el retroceso. \\
+D-04 & Rust, Node y npm no están fijados en los flujos (\texttt{stable}, Node 22). Una versión nueva puede romper la compilación sin cambio de código. & Media & Fijar versiones (archivo \texttt{rust-toolchain.toml} y \texttt{.nvmrc}). \\
+D-05 & Sin actualizador automático ni canal de versiones. & Media & Evaluar el complemento de actualización de Tauri con firma propia. \\
+D-06 & El servicio no inicia con la sesión del sistema, aunque la especificación del trabajador lo exige (\S0). Una búsqueda de \emph{autostart} en el código no encuentra nada. & Alta & Crear una tarea de entrada de inicio por sistema (LaunchAgent, clave Run, archivo \texttt{.desktop}). \\
+D-07 & El \texttt{pre-check} de la liberación solo corre las pruebas de \texttt{telemetry-crypto-core}. & Baja & Hacer que la liberación exija el verde de \texttt{ci.yml} sobre el mismo commit. \\
+D-08 & \texttt{.env.example} lista tres variables sin efecto. Además, el README cita \texttt{echarts \^{}5.5.0} y \texttt{qrcode.react \^{}3.1.0}, y los \texttt{package.json} dicen \texttt{\^{}6.1.0} y \texttt{\^{}4.2.0}. & Baja & Depurar el archivo y el README. \\
+D-09 & Versiones inconsistentes: \texttt{tauri.conf.json} y \texttt{package.json} del administrador dicen 1.1.0 y el paquete Rust \texttt{admin-client-core} hereda 0.1.0 del espacio de trabajo. & Baja & Alinear con una sola fuente de versión. \\
+D-10 & Las acciones de GitHub se fijan por etiqueta y los secretos de firma llegan al paso de compilación (ver brecha B-09 del Informe de Seguridad). & Media & Fijar por commit y aislar la firma. \\
+D-11 & La integración continua corre solo en Linux. Las pruebas de macOS y de Windows las ejecuta cada desarrollador. & Media & Agregar una matriz de pruebas en macOS y Windows. \\
+\bottomrule
+\end{longtable}
+
+%% ====================================================================
+\section{Verificación}
+
+El 2026-12-01, en macOS (arm64, 26.5.2) con \texttt{rustc} 1.99.1, Node 26.12.1 y npm 11.20.0, sobre la rama \texttt{dev/\allowbreak{}hdoc-04}:
+\texttt{cargo fmt --all --check} sin diferencias; \texttt{cargo clippy --workspace --all-targets -- -D warnings} sin advertencias; \texttt{cargo test --workspace} con 434 pruebas aprobadas;
+\texttt{npm run build} y \texttt{npm test} en el administrador (134 pruebas) y en el trabajador (47 pruebas). El detalle por módulo está en el Informe de Pruebas.
+No se ejecutó \texttt{release.yml} ni se generaron instaladores: no se disponía de las credenciales ni de los marcadores legales completos. Lo descrito sobre ese flujo sale de su lectura y de los
+resultados de TASK-INT-07 (rutas de falla verificadas con código 101 y compilaciones de depuración con \texttt{--no-bundle}).
+
+%% ====================================================================
+\section{Glosario}
+
+\begin{glosario}
+  \termino{AppImage}{Formato de aplicación portátil para Linux que no requiere instalación.}
+  \termino{Borrador}{Release de GitHub aún no visible al público; el dueño la publica a mano.}
+  \termino{DMG}{Imagen de disco de macOS que contiene la aplicación.}
+  \termino{Notarización}{Verificación de Apple de una aplicación firmada, necesaria para evitar la advertencia de macOS al abrirla.}
+  \termino{Sidecar}{Binario auxiliar (\texttt{externalBin} de Tauri) que viaja dentro del instalador; aquí, el servicio \texttt{telemetry-agent}.}
+  \termino{WAL}{\emph{Write-Ahead Logging}: modo de SQLite que permite lecturas mientras se escribe y resiste cortes.}
+  \termino{WebView2}{Componente de Microsoft que muestra la interfaz web en Windows.}
+\end{glosario}
+
+%% ====================================================================
+\section{Referencias}
+
+\begin{enumerate}
+  \item \texttt{.github/\allowbreak{}workflows/\allowbreak{}ci.yml}, \texttt{release.yml} y \texttt{docs.yml}; \texttt{admin-client/\allowbreak{}src-tauri/\allowbreak{}build.rs}, \texttt{worker-client/\allowbreak{}service/\allowbreak{}build.rs},
+    \texttt{worker-client/\allowbreak{}src-tauri/\allowbreak{}build.rs}, \texttt{worker-client/\allowbreak{}scripts/\allowbreak{}prepare-sidecar.mjs}, \texttt{tauri.conf.json} de ambas aplicaciones y \texttt{.env.example} (repositorio, 2026-12-01).
+  \item \texttt{tasks/\allowbreak{}integration/\allowbreak{}task-07-release-pipeline.md} y \texttt{task-05-live-api-contract-tests.md} (reportes).
+  \item \texttt{docs/\allowbreak{}md/\allowbreak{}legal/\allowbreak{}README.md} (reglas de los marcadores).
+  \item Tauri. \emph{macOS Code Signing}, \texttt{https://v2.tauri.app/distribute/sign/macos/} y \emph{Windows Code Signing}, \texttt{https://v2.tauri.app/distribute/sign/windows/}. Consultados el 2026-12-01.
+  \item Informe de Seguridad y Informe Técnico de este repositorio.
+\end{enumerate}
+
+\end{document}

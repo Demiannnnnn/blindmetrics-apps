@@ -1,0 +1,412 @@
+\documentclass{../../plantilla/raysac-informe}
+
+\producto{blindmetrics-apps}
+\titulo{Informe de Pruebas: Estrategia, Suites, Cobertura por Módulo, Casos Críticos, Integración Continua y Resultados Reales}
+\titulocorto{Informe de Pruebas}
+\version{0.1.0}
+\fecha{2026-12-01}
+\clasificacion{Uso interno}
+\autor{raysac}
+
+\usepackage{float}
+
+\begin{document}
+
+\portada
+
+\begin{controlversiones}
+  \cvfila{0.1.0}{2026-12-01}{raysac}{Versión inicial (HDOC-04). Estrategia, capas, cómo correr cada suite, resultados de la ejecución del 2026-12-01 con cifras copiadas de la salida de los comandos, cantidad de pruebas por módulo, matriz de casos críticos con los nombres de las pruebas, integración continua y brechas. No se midió cobertura de líneas.}
+\end{controlversiones}
+
+\avisolegalestandar
+
+\begin{nota}
+  Las cifras de este informe salen de ejecutar los comandos en el equipo de desarrollo el 2026-12-01 (sección~\ref{sec:resultados}). Pasar las pruebas no demuestra
+  que no haya errores: demuestra que los casos escritos se cumplen. Lo que las pruebas no cubren se lista en la sección~\ref{sec:brechas}.
+\end{nota}
+
+\clearpage
+\preliminares
+
+%% ====================================================================
+\section{Resumen ejecutivo}
+
+El repositorio tiene \textbf{615 pruebas automáticas} que se ejecutan en cada solicitud de extracción: 434 en Rust (\texttt{cargo test --workspace}) y 181 en TypeScript
+(\texttt{node --test}), más dos pruebas de contrato contra un servidor real que son opcionales y no corren en integración continua. En la ejecución del 2026-12-01 todas pasaron, sin pruebas
+ignoradas ni omitidas. El formato (\texttt{cargo fmt}), el análisis estático (\texttt{cargo clippy -D warnings}) y las compilaciones de producción de ambas interfaces también pasaron.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X r r r}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Suite} & \textbf{Pruebas} & \textbf{Fallas} & \textbf{Ignoradas} \\
+\midrule
+Rust: \texttt{telemetry-crypto-core} & 52 & 0 & 0 \\
+Rust: \texttt{agent} (servicio) & 162 & 0 & 0 \\
+Rust: \texttt{agent-ipc} & 25 & 0 & 0 \\
+Rust: \texttt{agent-ui-core} & 15 & 0 & 0 \\
+Rust: \texttt{admin-client-core} & 180 & 0 & 0 \\
+\textbf{Subtotal Rust} & \textbf{434} & 0 & 0 \\
+TypeScript: interfaz del administrador & 134 & 0 & 0 \\
+TypeScript: interfaz del trabajador & 47 & 0 & 0 \\
+\textbf{Subtotal TypeScript} & \textbf{181} & 0 & 0 \\
+\textbf{Total} & \textbf{615} & 0 & 0 \\
+\bottomrule
+\end{tabularx}
+\caption{Resultado de la ejecución del 2026-12-01 (detalle en la sección~\ref{sec:resultados}).}
+\label{tab:resumen}
+\end{table}
+
+\textbf{Lo que falta.} No hay medición de cobertura de líneas, ni pruebas de mutación (planificadas en TASK-QA-01), ni pruebas de la interfaz con un navegador o con la ventana Tauri real,
+ni integración continua en macOS y Windows (brechas P-01 a P-06).
+
+%% ====================================================================
+\section{Estrategia}
+
+\subsection{Principios}
+Provienen de \texttt{AGENTS.md} (\S7 y \S8b) y de \texttt{.ai-context/\allowbreak{}conventions.md}:
+\begin{itemize}
+  \item \textbf{Pruebas honestas.} Se escriben desde el requisito, no desde la implementación. Está prohibido borrar, desactivar o debilitar pruebas (\texttt{\#[ignore]}, \texttt{.skip}, aserciones vacías) y
+    ocultar lints para que algo pase. Un cambio de pruebas existentes debe justificarse en el reporte de la tarea.
+  \item \textbf{Aislamiento.} Las pruebas no tocan el llavero real ni la carpeta de configuración real: usan directorios temporales (\texttt{tempfile}), un almacén de credenciales en memoria y, para HTTP,
+    servidores \texttt{wiremock} que reproducen los cuerpos de \texttt{api-contract.md}. Nunca se llama a servicios externos.
+  \item \textbf{Reglas con identificador, pruebas con nombre.} Cada regla \texttt{ATT-*}, \texttt{DP-*}, \texttt{SEC-*} o \texttt{PROC-*} que se toca debe tener una prueba que la cite. Los nombres siguen
+    \texttt{test\_<módulo>\_<comportamiento>\_<resultado>}.
+  \item \textbf{Vectores compartidos.} El hash de la marca, el compromiso de enrolamiento y el respaldo \texttt{.tkb} v2 tienen un vector de referencia fijo, verificado de forma independiente con Python, que el
+    servidor y el portal reproducen (ATT-03, SEC-12).
+  \item \textbf{Cero atajos en producción.} Ninguna prueba condiciona el código de producción (\texttt{AGENTS.md} \S7).
+\end{itemize}
+
+\subsection{Capas}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.7\textwidth]{piramide-pruebas.png}
+  \caption{Capas de prueba y cantidades de la ejecución del 2026-12-01 (\texttt{piramide-pruebas.puml}).}
+  \label{fig:piramide}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.4cm}}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Capa} & \textbf{Qué verifica} & \textbf{Herramienta} \\
+\midrule
+Unitarias Rust & Funciones y módulos: criptografía, reglas de asistencia, PIN, RUT, cola, consentimiento, comandos de la consola con HTTP simulado. & \texttt{cargo test}, \texttt{\#[cfg(test)]} en el mismo archivo \\
+Integración Rust & El binario del servicio rechaza \texttt{--headless}; el protocolo IPC con sockets reales: autenticación, versión, eventos, ausencia de secretos. & \texttt{agent/\allowbreak{}tests/\allowbreak{}cli.rs}, \texttt{agent-ipc/\allowbreak{}tests/\allowbreak{}ipc\_tests.rs} \\
+Interfaz TypeScript & Funciones puras (formatos R38, validaciones, estados), y pruebas estáticas de configuración: CSP de Tauri, ausencia de \texttt{eval} en el paquete de producción, contenido de los flujos de GitHub. & \texttt{node --test} (\texttt{test/*.test.mjs}) \\
+Contrato contra servidor real & Autenticación, enrolamiento, marcas, correcciones y reportes contra un \texttt{telemetry-api} verdadero. Opcional. & Característica \texttt{live-api}, \texttt{TELEMETRY\_LIVE\_API\_URL} \\
+Calidad estática & Formato y lints; sin \texttt{unwrap}, \texttt{expect} ni \texttt{panic!} fuera de pruebas. & \texttt{cargo fmt}, \texttt{cargo clippy -D warnings}, \texttt{tsc} \\
+\bottomrule
+\end{tabularx}
+\caption{Capas de prueba.}
+\label{tab:capas}
+\end{table}
+
+%% ====================================================================
+\section{Cómo correr cada suite}
+
+\begin{lstlisting}[language=bash,caption={Comandos de verificación (desde la raíz del repositorio)}]
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace                       # 434 pruebas Rust
+cargo test -p agent                          # una sola crate (servicio)
+cargo test -p admin-client-core commands::vault   # un modulo
+
+cd admin-client  && npm ci && npm run build && npm test   # 134 pruebas
+cd worker-client && npm ci && npm run build && npm test   # 47 pruebas
+
+# Opcional: contrato contra una API real (requiere el servidor levantado)
+TELEMETRY_LIVE_API_URL=http://127.0.0.1:18080/api/v1 \
+  cargo test -p admin-client-core --features live-api live_api
+TELEMETRY_LIVE_API_URL=http://127.0.0.1:18080/api/v1 \
+  cargo test -p agent --features live-api live_api
+
+docs/build-docs.sh --check                   # diagramas e informes
+\end{lstlisting}
+
+\begin{itemize}
+  \item \texttt{npm run build} ejecuta \texttt{tsc} y \texttt{vite build}; \texttt{npm test} solo corre \texttt{node --test}. La verificación de tipos ocurre en la compilación.
+  \item El servidor de pruebas reales lo levanta \texttt{tools/\allowbreak{}orchestration/\allowbreak{}live-api.sh up} (usa PostgreSQL y el repositorio hermano); es herramienta del orquestador, no parte del producto.
+  \item En desarrollo, el algoritmo Argon2 se compila con optimizaciones (\texttt{[profile.dev.package.argon2]}) para que las pruebas del PIN y de la bóveda terminen en segundos.
+\end{itemize}
+
+%% ====================================================================
+\section{Resultados reales}
+\label{sec:resultados}
+
+\subsection{Entorno}
+Ejecución del 2026-12-01 en macOS 26.5.2 (arm64), \texttt{rustc} 1.99.1, \texttt{cargo} 1.99.1, Node 26.12.1, npm 11.20.0, rama \texttt{dev/\allowbreak{}hdoc-04}.
+Cargo mostró un aviso: el crate transitivo \texttt{block} 0.1.6 contiene código que una versión futura de Rust rechazará (no es un error ni una falla de prueba).
+
+\subsection{Comandos}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5.9cm} >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Comando} & \textbf{Resultado} \\
+\midrule
+\texttt{cargo fmt --all --check} & Salida 0, sin diferencias. \\
+\texttt{cargo clippy --workspace --all-targets -- -D warnings} & Salida 0, sin advertencias del código del repositorio. \\
+\texttt{cargo test --workspace} & Salida 0. 434 aprobadas, 0 fallidas, 0 ignoradas (11 ejecutables de prueba). \\
+\texttt{cd admin-client \&\& npm run build} & Salida 0. 2.129 módulos transformados; \texttt{index.js} de 1.833,96 kB (561,67 kB comprimido). Vite avisa que un fragmento supera 500 kB. \\
+\texttt{cd admin-client \&\& npm test} & Salida 0. 134 aprobadas, 0 fallidas, 0 omitidas; 5,3 s. \\
+\texttt{cd worker-client \&\& npm run build} & Salida 0. \texttt{index.js} de 422,00 kB (123,86 kB comprimido). \\
+\texttt{cd worker-client \&\& npm test} & Salida 0. 47 aprobadas, 0 fallidas, 0 omitidas; 1,6 s. \\
+\bottomrule
+\end{tabularx}
+\caption{Resultados de los comandos de verificación.}
+\label{tab:comandos}
+\end{table}
+No se ejecutó \texttt{npm ci} (borra y reinstala \texttt{node\_modules}) porque el entorno de la ejecución no tiene acceso de red garantizado; se usaron las dependencias ya instaladas. La integración continua sí
+ejecuta \texttt{npm ci}.
+
+\subsection{Resultado por ejecutable de pruebas de Rust}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.7cm} >{\raggedright\arraybackslash}X r r}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Paquete} & \textbf{Ejecutable} & \textbf{Pruebas} & \textbf{Duración} \\
+\midrule
+\texttt{admin-client-core} & unitarias (\texttt{src/main.rs}) & 180 & 2,64 s \\
+\texttt{agent} & unitarias (\texttt{src/main.rs}) & 161 & 3,16 s \\
+\texttt{agent} & \texttt{tests/cli.rs} & 1 & 0,97 s \\
+\texttt{agent-ipc} & unitarias (\texttt{src/lib.rs}) & 17 & 0,00 s \\
+\texttt{agent-ipc} & \texttt{tests/ipc\_tests.rs} & 8 & 0,01 s \\
+\texttt{agent-ui-core} & unitarias (\texttt{src/lib.rs}) & 15 & 0,52 s \\
+\texttt{telemetry-worker} (ventana) & \texttt{src/main.rs} & 0 & 0,00 s \\
+\texttt{telemetry-crypto-core} & unitarias (\texttt{src/lib.rs}) & 52 & 3,92 s \\
+Pruebas de documentación (3 paquetes) & \emph{doc-tests} & 0 & 0,00 s \\
+\midrule
+\textbf{Total} & & \textbf{434} & \\
+\bottomrule
+\end{tabularx}
+\caption{Pruebas Rust por ejecutable. Las duraciones son las que informa Cargo y no incluyen la compilación.}
+\label{tab:ejecutables}
+\end{table}
+
+%% ====================================================================
+\section{Cobertura por módulo}
+\label{sec:cobertura}
+
+\textbf{No se midió la cobertura de líneas ni de ramas}: el equipo de desarrollo no tiene \texttt{cargo-llvm-cov} instalado y ninguna tarea del plan lo exige. Lo que sigue es la \emph{cantidad de pruebas por módulo},
+que indica dónde hay pruebas, no cuánto código ejecutan.
+
+\subsection{\texttt{telemetry-crypto-core} (52)}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.5cm} r >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Módulo} & \textbf{Pruebas} & \textbf{Qué cubre} \\
+\midrule
+\texttt{attendance} & 8 & Hash canónico de la marca con vector fijo y marca de portal. \\
+\texttt{backup\_v2} & 15 & Respaldo \texttt{.tkb} v2: vector de referencia, huella, manipulación, parámetros. \\
+\texttt{backup} & 5 & Respaldo antiguo (PBKDF2) solo para importar. \\
+\texttt{enrollment} & 8 & Compromiso SHA-256, código de seguridad, huella, QR. \\
+\texttt{pin} & 5 & Política y verificador Argon2id. \\
+\texttt{rut} & 3 & Dígito verificador y formato. \\
+\texttt{legal} & 3 & Hash del texto y marcadores. \\
+raíz (\texttt{lib.rs}) & 5 & Sobre X25519, HKDF y AES-256-GCM; texto cifrado y etiqueta alterados. \\
+\bottomrule
+\end{tabularx}
+\caption{Pruebas por módulo de la biblioteca criptográfica.}
+\end{table}
+
+\subsection{\texttt{agent} (162), \texttt{agent-ipc} (25) y \texttt{agent-ui-core} (15)}
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.6cm} r >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Módulo} & \textbf{Pruebas} & \textbf{Qué cubre} \\
+\midrule
+\texttt{agent::attendance::service\_tests} & 35 & Servicio de asistencia contra \texttt{wiremock}: marca en línea y sin conexión, 400, 401, duplicados, términos, correcciones, PIN. \\
+\texttt{agent::attendance::\{journal, pin\_guard, reminders, tests\}} & 12 & Diario SQLite y su migración, espera creciente del PIN, recordatorios, forma de los avisos. \\
+\texttt{agent::background::worker} & 17 & Motor de telemetría: pausa, retiro, llave distinta, ventanas horarias. \\
+\texttt{agent::consent} & 7 & Consentimiento granular y por defecto desmarcado. \\
+\texttt{agent::enrollment} & 8 & Vinculación, compromiso, huella. \\
+\texttt{agent::io::\{transport, encryption\}} & 11 & Cola SQLite, reintentos, retención, cifrado. \\
+\texttt{agent::ipc\_server} & 11 & Servidor IPC: conexión, tiempo, trama inválida, avisos. \\
+\texttt{agent::core::collectors::*} y \texttt{buffer} & 20 & Colectores (teclas, red, archivos, ubicación, ventana, inactividad, captura) y búfer. \\
+\texttt{agent::\{session, state, credentials, config, device, legal, api::client\}} & 25 & Renovación de vuelo único, estados, almacenamiento de credenciales, configuración, textos legales, cliente HTTP. \\
+\texttt{agent::\{ui::tray, ui, pipeline::flush, notifications, main\}} & 15 & Bandeja, vaciado y avisos. \\
+\texttt{agent-ipc} (unitarias) & 17 & Tramas, directorio y archivo de token con permisos, token, rutas por sistema. \\
+\texttt{agent-ipc} (\texttt{ipc\_tests.rs}) & 8 & Conexión real: autenticación, versión de protocolo, suscripción, instantánea sin secretos. \\
+\texttt{agent-ui-core} & 15 & Lanzamiento del servicio, decodificación de QR, reenvío de órdenes, ausencia de \texttt{reqwest} y \texttt{keyring}. \\
+\bottomrule
+\end{tabularx}
+\caption{Pruebas por módulo del servicio, el protocolo y el respaldo de la ventana (agrupadas). Se omite la prueba \texttt{agent/\allowbreak{}tests/\allowbreak{}cli.rs} (1), que completa las 162 de \texttt{agent}.}
+\end{table}
+
+\subsection{\texttt{admin-client-core} (180)}
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm} r >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Módulo} & \textbf{Pruebas} & \textbf{Qué cubre} \\
+\midrule
+\texttt{commands::workers} & 53 & Alta, edición y estados de trabajadores; jornada; telemetría; control del paquete de enrolamiento. \\
+\texttt{commands::attendance} & 29 & Tablero, días, marcas, correcciones, verificación de hash con vector. \\
+\texttt{commands::reports} & 17 & Seis reportes R38, filtros y exportación. \\
+\texttt{commands::vault} & 15 & Exportar, importar, recuperar y rotar la llave; reversión ante error. \\
+\texttt{client} & 12 & Cliente HTTP: sobres de error, renovación de vuelo único, \texttt{DEVICE\_REVOKED}. \\
+\texttt{google\_oauth} & 11 & PKCE, \texttt{state}, \texttt{nonce}, tiempo máximo. \\
+\texttt{commands::\{session, legal, employer, devices, subscription, telemetry, keys\}} & 36 & Sesión, términos, empleador, dispositivos, suscripción, descifrado, llave. \\
+\texttt{device}, \texttt{keystore} y raíz & 7 & Identificador de instalación y llavero en memoria. \\
+\bottomrule
+\end{tabularx}
+\caption{Pruebas por módulo de la consola del administrador.}
+\end{table}
+
+\subsection{Interfaces TypeScript (181)}
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5.2cm} r >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Archivo (\texttt{test/})} & \textbf{Pruebas} & \textbf{Tema} \\
+\midrule
+\texttt{admin-client/\allowbreak{}absences-effective-time} & 14 & Ausencias y hora efectiva (contrato 3.1). \\
+\texttt{admin-client/\allowbreak{}reports} & 14 & Filtros y vista previa de reportes. \\
+\texttt{admin-client/\allowbreak{}attendance} & 12 & Días y marcas. \\
+\texttt{admin-client/\allowbreak{}workers} & 12 & Estados y validaciones de alta. \\
+\texttt{admin-client/\allowbreak{}telemetry-health} & 10 & Alertas de salud de telemetría. \\
+\texttt{admin-client/\allowbreak{}account}, \texttt{correction-timezone}, \texttt{schedule} & 27 & Cuenta y suscripción, corrección con zona horaria, jornada. \\
+\texttt{admin-client/\allowbreak{}google-sign-in-cancel}, \texttt{portal-access}, \texttt{rut}, \texttt{attendance-alerts}, \texttt{employer}, \texttt{telemetry-dashboard} & 35 & Cancelar Google, portal, RUT, alertas, empleador, tablero. \\
+\texttt{admin-client/\allowbreak{}auto-lock}, \texttt{csp}, \texttt{field-map}, \texttt{board-state} & 10 & Bloqueo automático, CSP y ausencia de \texttt{eval}, bloqueo del mapa para oficina, estado del tablero. \\
+\texttt{worker-client/\allowbreak{}attendance} & 22 & Formatos R38, estados, comprobante, correcciones, banners. \\
+\texttt{worker-client/\allowbreak{}helpers} & 10 & Códigos, estados de categoría, QR. \\
+\texttt{worker-client/\allowbreak{}workflows} & 9 & Contenido de \texttt{ci.yml} y \texttt{release.yml}. \\
+\texttt{worker-client/\allowbreak{}my-schedule}, \texttt{consent-history} & 6 & Jornada pactada e historial de consentimiento. \\
+\bottomrule
+\end{tabularx}
+\caption{Pruebas por archivo de las interfaces (cuentas obtenidas de los archivos de prueba; suman 134 y 47).}
+\end{table}
+
+%% ====================================================================
+\section{Casos críticos}
+
+Cada fila liga una regla del producto con pruebas que la verifican, citadas por su nombre; se pueden localizar con \texttt{grep -rn}. La existencia de las pruebas se comprobó en la
+salida de \texttt{cargo test} del 2026-12-01. Los nombres se abrevian sin el prefijo del módulo cuando el módulo ya aparece en la primera prueba de la fila.
+
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{10.2cm}}
+\caption{Matriz de casos críticos.}\label{tab:criticos}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{Regla} & \textbf{Qué se exige} & \textbf{Pruebas} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{Regla} & \textbf{Qué se exige} & \textbf{Pruebas} \\
+\midrule
+\endhead
+ATT-01 & Una marca nace solo de un acto deliberado. & \texttt{agent::\allowbreak{}attendance::\allowbreak{}service\_\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}attendance\_\allowbreak{}background\_\allowbreak{}tasks\_\allowbreak{}never\_\allowbreak{}post\_\allowbreak{}a\_\allowbreak{}mark}; \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}before\_\allowbreak{}terms\_\allowbreak{}is\_\allowbreak{}refused\_\allowbreak{}without\_\allowbreak{}creating\_\allowbreak{}it} \\
+ATT-02 & El marcaje nunca se bloquea. & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}never\_\allowbreak{}depends\_\allowbreak{}on\_\allowbreak{}run\_\allowbreak{}mode}; \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}with\_\allowbreak{}newer\_\allowbreak{}terms\_\allowbreak{}pending\_\allowbreak{}still\_\allowbreak{}works}; \texttt{agent::\allowbreak{}state::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}state\_\allowbreak{}attendance\_\allowbreak{}mode\_\allowbreak{}ignores\_\allowbreak{}every\_\allowbreak{}run\_\allowbreak{}mode\_\allowbreak{}input}; \texttt{test\_\allowbreak{}attendance\_\allowbreak{}wrong\_\allowbreak{}pin\_\allowbreak{}growing\_\allowbreak{}delay\_\allowbreak{}never\_\allowbreak{}locks}; \texttt{pin\_\allowbreak{}guard::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}pin\_\allowbreak{}guard\_\allowbreak{}never\_\allowbreak{}locks\_\allowbreak{}permanently\_\allowbreak{}and\_\allowbreak{}resets\_\allowbreak{}on\_\allowbreak{}success} \\
+ATT-03 & Hash canónico y cadena. & \texttt{telemetry-crypto-core::\allowbreak{}attendance::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}hash\_\allowbreak{}matches\_\allowbreak{}vector}; \texttt{test\_\allowbreak{}attendance\_\allowbreak{}portal\_\allowbreak{}mark\_\allowbreak{}vector}; \texttt{admin-client-core::\allowbreak{}commands::\allowbreak{}attendance::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}verify\_\allowbreak{}mark\_\allowbreak{}hash\_\allowbreak{}with\_\allowbreak{}crypto\_\allowbreak{}core\_\allowbreak{}vector}; \texttt{agent::\allowbreak{}attendance::\allowbreak{}service\_\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}hash\_\allowbreak{}mismatch\_\allowbreak{}is\_\allowbreak{}kept\_\allowbreak{}as\_\allowbreak{}evidence}; \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}online\_\allowbreak{}201\_\allowbreak{}hash\_\allowbreak{}verified\_\allowbreak{}confirmed} \\
+ATT-04 & Cola sin conexión, idempotencia, orden. & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}offline\_\allowbreak{}then\_\allowbreak{}reconnect\_\allowbreak{}confirms\_\allowbreak{}with\_\allowbreak{}offline\_\allowbreak{}flag}; \texttt{test\_\allowbreak{}attendance\_\allowbreak{}duplicate\_\allowbreak{}200\_\allowbreak{}is\_\allowbreak{}idempotent}; \texttt{test\_\allowbreak{}attendance\_\allowbreak{}queue\_\allowbreak{}drains\_\allowbreak{}in\_\allowbreak{}device\_\allowbreak{}ts\_\allowbreak{}order}; \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}400\_\allowbreak{}rejected\_\allowbreak{}with\_\allowbreak{}reason\_\allowbreak{}and\_\allowbreak{}never\_\allowbreak{}retried}; \texttt{test\_\allowbreak{}attendance\_\allowbreak{}offline\_\allowbreak{}reads\_\allowbreak{}come\_\allowbreak{}from\_\allowbreak{}local\_\allowbreak{}journal} \\
+ATT-08 & Ubicación al marcar: una lectura y solo si la jornada lo pide. & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}location\_\allowbreak{}read\_\allowbreak{}once\_\allowbreak{}only\_\allowbreak{}when\_\allowbreak{}schedule\_\allowbreak{}asks}; \texttt{test\_\allowbreak{}attendance\_\allowbreak{}snapshot\_\allowbreak{}reports\_\allowbreak{}location\_\allowbreak{}availability} \\
+SEC-19, SEC-20 & PIN: verificador, política, nunca en registros. & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}pin\_\allowbreak{}never\_\allowbreak{}logged}; \texttt{test\_\allowbreak{}attendance\_\allowbreak{}pin\_\allowbreak{}policy\_\allowbreak{}set\_\allowbreak{}change\_\allowbreak{}and\_\allowbreak{}events}; \texttt{agent::\allowbreak{}credentials::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}credentials\_\allowbreak{}pin\_\allowbreak{}verifier\_\allowbreak{}roundtrip\_\allowbreak{}and\_\allowbreak{}wipe}; \texttt{agent-ipc::\allowbreak{}attendance::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}secret\_\allowbreak{}pin\_\allowbreak{}debug\_\allowbreak{}is\_\allowbreak{}redacted\_\allowbreak{}and\_\allowbreak{}serde\_\allowbreak{}roundtrips}; \texttt{telemetry-crypto-core::\allowbreak{}pin::\allowbreak{}tests} (5 pruebas) \\
+SEC-14 & Renovación de vuelo único y \texttt{DEVICE\_\allowbreak{}REVOKED}. & \texttt{agent::\allowbreak{}session::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}session\_\allowbreak{}concurrent\_\allowbreak{}refresh\_\allowbreak{}single\_\allowbreak{}flight}; \texttt{admin-client-core::\allowbreak{}client::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}client\_\allowbreak{}concurrent\_\allowbreak{}401\_\allowbreak{}refreshes\_\allowbreak{}once}; \texttt{test\_\allowbreak{}client\_\allowbreak{}device\_\allowbreak{}revoked\_\allowbreak{}expires\_\allowbreak{}session\_\allowbreak{}without\_\allowbreak{}refresh}; \texttt{agent::\allowbreak{}io::\allowbreak{}transport::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}transport\_\allowbreak{}refresh\_\allowbreak{}401\_\allowbreak{}reports\_\allowbreak{}revoked} \\
+SEC-07, SEC-08 & Verificar el compromiso y fijar la llave. & \texttt{agent::\allowbreak{}enrollment::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}enrollment\_\allowbreak{}qr\_\allowbreak{}commitment\_\allowbreak{}mismatch\_\allowbreak{}persists\_\allowbreak{}nothing}; \texttt{test\_\allowbreak{}enrollment\_\allowbreak{}fingerprint\_\allowbreak{}mismatch\_\allowbreak{}is\_\allowbreak{}tampered}; \texttt{agent::\allowbreak{}background::\allowbreak{}worker::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}engine\_\allowbreak{}sync\_\allowbreak{}key\_\allowbreak{}mismatch\_\allowbreak{}halts}; \texttt{telemetry-crypto-core::\allowbreak{}enrollment::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}enrollment\_\allowbreak{}commitment\_\allowbreak{}fixed\_\allowbreak{}vector} \\
+SEC-12, SEC-13, SEC-15 & Respaldo, restauración con huella y rotación con doble confirmación. & \texttt{telemetry-crypto-core::\allowbreak{}backup\_\allowbreak{}v2::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}backup\_\allowbreak{}v2\_\allowbreak{}fixed\_\allowbreak{}vector\_\allowbreak{}matches\_\allowbreak{}reference}; \texttt{test\_\allowbreak{}backup\_\allowbreak{}v2\_\allowbreak{}fingerprint\_\allowbreak{}mismatch\_\allowbreak{}rejected}; \texttt{admin-client-core::\allowbreak{}commands::\allowbreak{}vault::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}vault\_\allowbreak{}import\_\allowbreak{}rejects\_\allowbreak{}foreign\_\allowbreak{}key}; \texttt{test\_\allowbreak{}vault\_\allowbreak{}generate\_\allowbreak{}new\_\allowbreak{}key\_\allowbreak{}requires\_\allowbreak{}double\_\allowbreak{}confirmation}; \texttt{test\_\allowbreak{}vault\_\allowbreak{}generate\_\allowbreak{}new\_\allowbreak{}key\_\allowbreak{}rotates\_\allowbreak{}and\_\allowbreak{}rolls\_\allowbreak{}back\_\allowbreak{}on\_\allowbreak{}server\_\allowbreak{}error}; \texttt{test\_\allowbreak{}vault\_\allowbreak{}setup\_\allowbreak{}server\_\allowbreak{}backup\_\allowbreak{}sends\_\allowbreak{}only\_\allowbreak{}blob\_\allowbreak{}params\_\allowbreak{}and\_\allowbreak{}fingerprint} \\
+SEC-16 & Google con PKCE, \texttt{state} y \texttt{nonce}. & \texttt{admin-client-core::\allowbreak{}google\_\allowbreak{}oauth::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}google\_\allowbreak{}pkce\_\allowbreak{}matches\_\allowbreak{}rfc7636\_\allowbreak{}vector}; \texttt{test\_\allowbreak{}google\_\allowbreak{}nonce\_\allowbreak{}mismatch\_\allowbreak{}rejected}; \texttt{test\_\allowbreak{}google\_\allowbreak{}wait\_\allowbreak{}for\_\allowbreak{}redirect\_\allowbreak{}rejects\_\allowbreak{}state\_\allowbreak{}mismatch\_\allowbreak{}and\_\allowbreak{}times\_\allowbreak{}out} \\
+SEC-17 & Solo se abren URL válidas del servidor. & \texttt{admin-client-core::\allowbreak{}commands::\allowbreak{}subscription::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}validate\_\allowbreak{}portal\_\allowbreak{}url\_\allowbreak{}rules} \\
+SEC-18 & IPC local con token, permisos 0600 y 0700, límites de trama. & \texttt{agent-ipc::\allowbreak{}transport::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}token\_\allowbreak{}file\_\allowbreak{}permissions\_\allowbreak{}are\_\allowbreak{}0600\_\allowbreak{}and\_\allowbreak{}pre\_\allowbreak{}existing\_\allowbreak{}overwritten}; \texttt{test\_\allowbreak{}ensure\_\allowbreak{}runtime\_\allowbreak{}directory\_\allowbreak{}symlink\_\allowbreak{}refused}; \texttt{test\_\allowbreak{}ensure\_\allowbreak{}runtime\_\allowbreak{}directory\_\allowbreak{}mode\_\allowbreak{}755\_\allowbreak{}fixed\_\allowbreak{}to\_\allowbreak{}700}; \texttt{tests/ipc\_\allowbreak{}tests.rs::\allowbreak{}test\_\allowbreak{}ipc\_\allowbreak{}handshake\_\allowbreak{}unauthorized}; \texttt{test\_\allowbreak{}ipc\_\allowbreak{}handshake\_\allowbreak{}protocol\_\allowbreak{}mismatch}; \texttt{test\_\allowbreak{}snapshot\_\allowbreak{}no\_\allowbreak{}secrets}; \texttt{framing::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}framing\_\allowbreak{}frame\_\allowbreak{}too\_\allowbreak{}large} \\
+SEC-05 & Credenciales fuera de \texttt{config.json}. & \texttt{agent::\allowbreak{}config::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}config\_\allowbreak{}serialization\_\allowbreak{}roundtrip\_\allowbreak{}never\_\allowbreak{}writes\_\allowbreak{}credentials}; \texttt{agent::\allowbreak{}credentials::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}credentials\_\allowbreak{}never\_\allowbreak{}written\_\allowbreak{}to\_\allowbreak{}config\_\allowbreak{}json} \\
+SEC-06, PROC-03 & La ventana no habla con la API ni guarda secretos. & \texttt{agent-ui-core::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}proc\_\allowbreak{}03\_\allowbreak{}no\_\allowbreak{}reqwest\_\allowbreak{}or\_\allowbreak{}keyring\_\allowbreak{}dependency}; \texttt{admin-client/test/csp.test.mjs} (CSP de producción sin \texttt{unsafe-eval}; paquete sin \texttt{eval}) \\
+PROC-02 & Sin bandeja no hay monitoreo invisible; \texttt{--headless} prohibido. & \texttt{agent/tests/cli.rs::\allowbreak{}test\_\allowbreak{}headless\_\allowbreak{}flag\_\allowbreak{}prohibited}; \texttt{agent::\allowbreak{}core::\allowbreak{}collectors::\allowbreak{}screenshot::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}screenshot\_\allowbreak{}collector\_\allowbreak{}headless\_\allowbreak{}resilient} \\
+DP-06, DP-07, DP-11 & Solo se recolecta lo aceptado en este equipo. & \texttt{agent::\allowbreak{}consent::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}consent\_\allowbreak{}selection\_\allowbreak{}never\_\allowbreak{}includes\_\allowbreak{}unrequested\_\allowbreak{}categories}; \texttt{test\_\allowbreak{}consent\_\allowbreak{}accept\_\allowbreak{}empty\_\allowbreak{}selection\_\allowbreak{}rejected\_\allowbreak{}locally}; \texttt{test\_\allowbreak{}consent\_\allowbreak{}accept\_\allowbreak{}subset\_\allowbreak{}sends\_\allowbreak{}granular\_\allowbreak{}body\_\allowbreak{}and\_\allowbreak{}persists\_\allowbreak{}intersection}; \texttt{agent::\allowbreak{}background::\allowbreak{}worker::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}scheduler\_\allowbreak{}stops\_\allowbreak{}all\_\allowbreak{}collectors\_\allowbreak{}on\_\allowbreak{}pause\_\allowbreak{}withdraw\_\allowbreak{}revoke} \\
+DP-08 & Consentimiento por defecto desmarcado. & \texttt{agent::\allowbreak{}config::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}default\_\allowbreak{}consent\_\allowbreak{}is\_\allowbreak{}all\_\allowbreak{}false}; \texttt{agent::\allowbreak{}consent::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}consent\_\allowbreak{}keep\_\allowbreak{}previous\_\allowbreak{}selection\_\allowbreak{}is\_\allowbreak{}explicit\_\allowbreak{}and\_\allowbreak{}restricted} \\
+DP-09 & El retiro purga cola y búfer, y se reenvía sin conexión. & \texttt{agent::\allowbreak{}background::\allowbreak{}worker::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}withdraw\_\allowbreak{}purges\_\allowbreak{}queue\_\allowbreak{}and\_\allowbreak{}buffer\_\allowbreak{}before\_\allowbreak{}patch}; \texttt{test\_\allowbreak{}engine\_\allowbreak{}withdraw\_\allowbreak{}purges\_\allowbreak{}real\_\allowbreak{}queue\_\allowbreak{}and\_\allowbreak{}sends\_\allowbreak{}current\_\allowbreak{}version}; \texttt{test\_\allowbreak{}pending\_\allowbreak{}withdrawal\_\allowbreak{}offline\_\allowbreak{}then\_\allowbreak{}lifecycle\_\allowbreak{}sync\_\allowbreak{}clears\_\allowbreak{}it}; \texttt{agent::\allowbreak{}ipc\_\allowbreak{}server::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}offline\_\allowbreak{}withdrawal\_\allowbreak{}sets\_\allowbreak{}pending\_\allowbreak{}and\_\allowbreak{}clears\_\allowbreak{}queue} \\
+DP-01, DP-02, DP-05 & Teclas solo contadas; FQDN sin ruta; capturas no a trabajo remoto. & \texttt{agent::\allowbreak{}core::\allowbreak{}collectors::\allowbreak{}keystroke\_\allowbreak{}counter::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}atomic\_\allowbreak{}counters\_\allowbreak{}concurrency}; \texttt{agent::\allowbreak{}core::\allowbreak{}collectors::\allowbreak{}network::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}sanitize\_\allowbreak{}fqdn}; \texttt{admin-client-core::\allowbreak{}commands::\allowbreak{}workers::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}workers\_\allowbreak{}create\_\allowbreak{}v3\_\allowbreak{}screenshots\_\allowbreak{}remote\_\allowbreak{}rejected\_\allowbreak{}client\_\allowbreak{}side}; \texttt{agent::\allowbreak{}background::\allowbreak{}worker::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}gate\_\allowbreak{}v3\_\allowbreak{}disconnection\_\allowbreak{}screenshots\_\allowbreak{}and\_\allowbreak{}location\_\allowbreak{}cause} \\
+BILL-03 & Facturación detenida: la telemetría se pausa y la cola se conserva. & \texttt{agent::\allowbreak{}io::\allowbreak{}transport::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}transport\_\allowbreak{}402\_\allowbreak{}keeps\_\allowbreak{}envelope\_\allowbreak{}in\_\allowbreak{}queue}; \texttt{admin-client-core::\allowbreak{}client::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}client\_\allowbreak{}subscription\_\allowbreak{}402\_\allowbreak{}maps\_\allowbreak{}code\_\allowbreak{}details\_\allowbreak{}and\_\allowbreak{}event} \\
+LEG-04, LEG-06 & Textos legales embebidos con versión y hash; marcadores. & \texttt{agent::\allowbreak{}legal::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}legal\_\allowbreak{}embedded\_\allowbreak{}documents\_\allowbreak{}have\_\allowbreak{}version\_\allowbreak{}and\_\allowbreak{}hash}; \texttt{test\_\allowbreak{}legal\_\allowbreak{}build\_\allowbreak{}rs\_\allowbreak{}placeholder\_\allowbreak{}rule\_\allowbreak{}matches\_\allowbreak{}crypto\_\allowbreak{}core\_\allowbreak{}on\_\allowbreak{}real\_\allowbreak{}files}; \texttt{admin-client-core::\allowbreak{}commands::\allowbreak{}legal::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}legal\_\allowbreak{}accept\_\allowbreak{}terms\_\allowbreak{}409\_\allowbreak{}version\_\allowbreak{}mismatch} \\
+SEC-10 & Servidor fijo y \texttt{https}. & \texttt{agent::\allowbreak{}enrollment::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}qr\_\allowbreak{}targets\_\allowbreak{}server\_\allowbreak{}only\_\allowbreak{}matches\_\allowbreak{}the\_\allowbreak{}built\_\allowbreak{}in\_\allowbreak{}server}; \texttt{test\_\allowbreak{}enrollment\_\allowbreak{}input\_\allowbreak{}pasted\_\allowbreak{}qr\_\allowbreak{}must\_\allowbreak{}target\_\allowbreak{}the\_\allowbreak{}built\_\allowbreak{}in\_\allowbreak{}server}; \texttt{worker-client/test/workflows.test.mjs} (flujo de liberación) \\
+SEC-09 & El administrador verifica identificador y categoría del sobre. & \texttt{admin-client-core::\allowbreak{}commands::\allowbreak{}telemetry::\allowbreak{}tests::\allowbreak{}test\_\allowbreak{}tampered\_\allowbreak{}record\_\allowbreak{}in\_\allowbreak{}batch} (registros manipulados); \emph{la comparación del identificador interno no está implementada: ver brecha B-01 del Informe de Seguridad} \\
+SEC-02 & Todo el cifrado pasa por \texttt{telemetry-crypto-core}. & Verificado por búsqueda en el código (Informe de Seguridad); no hay una prueba automática (brecha P-07). \\
+\bottomrule
+\end{longtable}
+}
+
+%% ====================================================================
+\section{Integración continua}
+
+\begin{itemize}
+  \item \texttt{ci.yml} corre en cada solicitud de extracción y en cada empuje a \texttt{main} y \texttt{develop-AGENTS}, en \texttt{ubuntu-24.04}: formato, Clippy con \texttt{-D warnings},
+    \texttt{cargo test --workspace}, y para cada aplicación \texttt{npm ci}, \texttt{npm run build} y \texttt{npm test}. Una prueba del trabajador (\texttt{workflows.test.mjs}) comprueba que el propio \texttt{ci.yml} ejecuta estos cinco comandos.
+  \item \texttt{docs.yml} compila los informes y los diagramas con \texttt{docs/\allowbreak{}build-docs.sh --check} y publica los PDF y DOCX en la release \texttt{docs-latest}.
+  \item \texttt{release.yml} corre solo \texttt{cargo test -p telemetry-crypto-core} antes de compilar instaladores.
+  \item Fuera del repositorio, el orquestador (\texttt{tools/\allowbreak{}orchestration/\allowbreak{}validate.sh}) vuelve a ejecutar formato, Clippy y pruebas, cuenta las pruebas y busca atajos
+    prohibidos en el diff (\texttt{\#[allow]}, \texttt{\#[ignore]}, \texttt{unwrap}, \texttt{expect}, \texttt{panic!}, \texttt{any}, \texttt{@ts-ignore}, \texttt{.skip}, \texttt{.only}); \texttt{\_sii/\allowbreak{}orch/\allowbreak{}test\_guard.sh} detecta pruebas borradas o debilitadas.
+\end{itemize}
+
+\subsection{Pruebas de mutación}
+\emph{Planificado} (TASK-QA-01): \texttt{cargo-mutants} sobre los módulos de dominio, con meta de 80\,\% de mutantes detectados y resumen en \texttt{docs/\allowbreak{}md/\allowbreak{}mutation-baseline.md}.
+La tarea no se ha ejecutado: este informe no tiene cifras de mutación.
+
+%% ====================================================================
+\section{Brechas y riesgos de las pruebas}
+\label{sec:brechas}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.1cm}>{\raggedright\arraybackslash}p{7.2cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{3.8cm}}
+\caption{Brechas detectadas.}\label{tab:brechas}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{ID} & \textbf{Brecha} & \textbf{Severidad} & \textbf{Acción} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{ID} & \textbf{Brecha} & \textbf{Severidad} & \textbf{Acción} \\
+\midrule
+\endhead
+P-01 & Sin medición de cobertura de líneas o de ramas. Las cantidades por módulo no dicen qué código queda sin ejecutar. & Media & Medir con \texttt{cargo-llvm-cov} y publicar la cifra. \\
+P-02 & Sin pruebas de mutación hasta que se ejecute TASK-QA-01: no se sabe si las pruebas detectan errores reales. & Media & Ejecutar QA-01. \\
+P-03 & Las pruebas de la interfaz son solo de funciones puras y de configuración estática. No hay pruebas de componentes React ni de la ventana Tauri real, y la ventana no se ha manejado de forma interactiva en un equipo con pantalla (según \texttt{implementation-status.md}). & Media & Agregar pruebas de componentes y una prueba de humo con WebDriver. \\
+P-04 & La integración continua corre solo en Linux. Colectores, bandeja, llavero y canal local dependen del sistema operativo; macOS y Windows se verifican a mano. & Media & Agregar matriz de macOS y Windows a \texttt{ci.yml}. \\
+P-05 & Las 2 pruebas de contrato contra la API real no corren en CI ni en esta ejecución: la última ejecución registrada está en el reporte de TASK-INT-05 (ambas aprobadas), con la API de ese momento. & Media & Programar una ejecución periódica contra un servidor de pruebas. \\
+P-06 & Los colectores del sistema (ventana activa, inactividad, captura) tienen 1 prueba cada uno: la lectura real del sistema operativo no se verifica en CI. & Baja & Pruebas manuales por sistema documentadas (PLAT-01). \\
+P-07 & SEC-02 (todo el cifrado en la biblioteca común) no tiene una prueba automática; se verificó por búsqueda. & Baja & Agregar una prueba que falle si un crate importa \texttt{aes-gcm}, \texttt{x25519-dalek} o \texttt{hkdf} fuera de la biblioteca. \\
+P-08 & La regla de \texttt{unwrap} y \texttt{expect} se cumple, pero no se exige por configuración ni en CI. & Baja & Activar los lints en \texttt{[lints]} y en CI. \\
+P-09 & No hay prueba de rendimiento para PERF-01 a PERF-05 (presupuesto de CPU y memoria). & Baja & Banco de pruebas del servicio. \\
+\bottomrule
+\end{longtable}
+
+%% ====================================================================
+\section{Glosario}
+
+\begin{glosario}
+  \termino{CI}{Integración continua: ejecución automática de las pruebas en cada cambio.}
+  \termino{Mutante}{Cambio pequeño introducido a propósito en el código para comprobar que alguna prueba falla.}
+  \termino{Doc-test}{Ejemplo en un comentario de documentación de Rust que se compila y ejecuta como prueba.}
+  \termino{Live API}{Pruebas opcionales que usan un servidor real en lugar de uno simulado.}
+  \termino{Wiremock}{Servidor HTTP falso que responde con cuerpos acordados en las pruebas.}
+  \termino{Vector}{Entrada y salida fijas, verificadas de forma independiente, que todas las implementaciones deben reproducir.}
+\end{glosario}
+
+%% ====================================================================
+\section{Referencias}
+
+\begin{enumerate}
+  \item \texttt{AGENTS.md} \S7, \S8b y \S9; \texttt{.ai-context/\allowbreak{}conventions.md} (sección Tests); \texttt{.ai-context/\allowbreak{}constraints.md}.
+  \item \texttt{tasks/\allowbreak{}integration/\allowbreak{}task-05-live-api-contract-tests.md}, \texttt{task-06-macos-green-baseline.md}, \texttt{task-07-release-pipeline.md}; \texttt{tasks/\allowbreak{}qa/\allowbreak{}task-01-mutation-testing.md}.
+  \item \texttt{.github/\allowbreak{}workflows/\allowbreak{}ci.yml}, \texttt{release.yml} y \texttt{docs.yml}; \texttt{tools/\allowbreak{}orchestration/\allowbreak{}validate.sh}.
+  \item Informe de Seguridad (brechas B-01, B-14 y B-15) y Documento de Despliegue de este repositorio.
+\end{enumerate}
+
+\end{document}

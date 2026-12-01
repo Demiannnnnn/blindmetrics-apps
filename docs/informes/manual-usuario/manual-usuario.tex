@@ -1,0 +1,466 @@
+\documentclass{../../plantilla/raysac-informe}
+
+\producto{blindmetrics-apps}
+\titulo{Manual de Usuario: Aplicación del Trabajador y Consola del Administrador (Empleador)}
+\titulocorto{Manual de Usuario}
+\version{0.1.0}
+\fecha{2026-12-01}
+\clasificacion{Público}
+\autor{raysac}
+
+\usepackage{float}
+
+\begin{document}
+
+\portada
+
+\begin{controlversiones}
+  \cvfila{0.1.0}{2026-12-01}{raysac}{Versión inicial (HDOC-04). Guía por rol y por tarea de las dos aplicaciones, con capturas de la interfaz real con datos ficticios y diagramas del recorrido de pantallas. Los textos de botones y mensajes se copiaron de la interfaz compilada el 2026-12-01.}
+\end{controlversiones}
+
+\avisolegalestandar
+
+\begin{nota}
+  Las capturas de este manual muestran la interfaz real con \textbf{datos ficticios} (personas, empresa, horas y códigos inventados). Nada de lo que aparece en ellas es un dato de un cliente.
+  El apéndice~\ref{sec:capturas} explica cómo se generaron. Los textos legales que la aplicación muestra al aceptar términos están en \emph{borrador pendiente de revisión legal}: la versión final puede diferir.
+\end{nota}
+
+\clearpage
+\preliminares
+
+%% ====================================================================
+\section{Cómo usar este manual}
+
+\subsection{Quién es quién}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.6cm}}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Rol} & \textbf{Qué hace} & \textbf{Aplicación} \\
+\midrule
+Trabajador & Marca el inicio y el término de su jornada y de su colación con un PIN personal, revisa sus registros, responde correcciones y decide si acepta la telemetría opcional. & \emph{Telemetry Worker} (Parte~\ref{sec:parteA}) \\
+Administrador o empleador (RR.HH. y operaciones) & Crea trabajadores, define jornadas, ve la asistencia en vivo, propone correcciones y emite los seis reportes legales. Custodia la llave que descifra la telemetría. & \emph{Telemetry Admin} (Parte~\ref{sec:parteB}) \\
+\bottomrule
+\end{tabularx}
+\caption{Roles y aplicaciones.}
+\end{table}
+
+\subsection{Tres ideas que conviene tener claras}
+\begin{enumerate}
+  \item \textbf{La marca de asistencia es un acto deliberado.} Solo el trabajador la crea, con un botón y su PIN. Nada la genera sola ni la bloquea: ni la falta de conexión, ni el estado de la
+    suscripción del empleador, ni la telemetría.
+  \item \textbf{La telemetría es opcional.} El empleador puede pedirla; el trabajador decide qué categorías acepta, y puede retirar su consentimiento en cualquier momento. Rechazarla no afecta la asistencia.
+  \item \textbf{El servidor no puede leer la telemetría.} Se cifra en el computador del trabajador y solo el administrador, con su llave, la descifra. La asistencia sí es legible por el servidor, porque la norma exige que lo sea.
+\end{enumerate}
+
+\subsection{Convenciones}
+Los nombres de botones, menús y mensajes aparecen \emph{en cursiva}, tal como se ven en pantalla. Los pasos numerados se hacen en orden. Las notas en recuadro advierten de algo que no se puede deshacer.
+
+%% ====================================================================
+\section{Instalación y requisitos}
+
+\begin{itemize}
+  \item \textbf{macOS 12 o superior} (Apple Silicon o Intel), \textbf{Windows 10 versión 1809 o superior o Windows 11}, o \textbf{Linux} de 64 bits con un llavero compatible (\texttt{gnome-keyring} o \texttt{kwallet}) y soporte de AppIndicator para el icono de la bandeja.
+  \item Instale el archivo que le entregue su organización: \texttt{.dmg} (macOS), \texttt{.msi} o \texttt{-setup.exe} (Windows), \texttt{.deb} o \texttt{.AppImage} (Linux). Compare su suma de verificación con \texttt{SHA256SUMS.txt} si la publicó la organización.
+  \item Cada aplicación guarda sus secretos en el llavero del sistema operativo. No se necesita crear ni recordar nada más que el PIN (trabajador) y la contraseña de la cuenta y la contraseña maestra (administrador).
+  \item En macOS, solo si el trabajador acepta telemetría de ventanas o capturas de pantalla, el sistema pide permisos de \emph{Accesibilidad} y \emph{Grabación de pantalla} en \emph{Ajustes del Sistema, Privacidad y seguridad}. La asistencia no los necesita.
+\end{itemize}
+
+%% ====================================================================
+\section{Parte A. Aplicación del trabajador}
+\label{sec:parteA}
+
+La aplicación tiene dos partes: un servicio silencioso que corre en segundo plano y muestra un icono en la bandeja del sistema, y una ventana que usted abre y cierra cuando quiera. \textbf{Cerrar la ventana no detiene el servicio}: el icono de la bandeja sigue visible mientras el servicio funciona.
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=0.78\textheight,angle=90]{pantallas-trabajador.png}
+  \caption{Recorrido de pantallas de la aplicación del trabajador (\texttt{pantallas-trabajador.puml}).}
+  \label{fig:pantallas_trabajador}
+\end{figure}
+
+\subsection{Vincular el computador con su empleador}
+Antes de usar la aplicación, su empleador le entrega un \emph{código} de 12 símbolos (por ejemplo \texttt{A68K-2PZS-PC4H}) o un código QR.
+\begin{enumerate}
+  \item Abra \emph{Telemetry Worker}. Aparece \emph{Vincula este computador con tu empleador}.
+  \item Con el código: escríbalo en \emph{Código de vinculación} (la aplicación agrega los guiones) y pulse \emph{Vincular computador}.
+    Con el QR: abra la pestaña \emph{Payload QR}, pegue el contenido o cargue la imagen del QR y pulse \emph{Vincular computador}.
+  \item Si escribió el código a mano, aparece el \emph{Código de seguridad} de 12 dígitos (Figura~\ref{fig:vincular}). Pídale a su empleador que le lea el que ve en su pantalla. Si coinciden, pulse \emph{Coinciden exactamente}.
+    Si no coinciden, pulse \emph{No coinciden}: la aplicación borra lo recibido y le avisa de una posible manipulación.
+\end{enumerate}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.46\textwidth]{capturas/trabajador-01-vincular.png}\hfill
+  \includegraphics[width=0.46\textwidth]{capturas/trabajador-02-codigo-de-seguridad.png}
+  \caption{Vincular el computador y confirmar el código de seguridad (datos ficticios).}
+  \label{fig:vincular}
+\end{figure}
+
+\begin{nota}
+  Un código sirve una sola vez y vence (por defecto, en 24 horas). Si aparece un mensaje de código vencido o ya usado, pida uno nuevo. Si hay demasiados intentos fallidos, la aplicación muestra una cuenta regresiva antes de permitir otro.
+\end{nota}
+
+\subsection{Leer y aceptar los términos}
+Aparecen los \emph{Términos y condiciones de uso} y la \emph{Política de privacidad} completos, con su versión y una huella (los primeros 16 caracteres de su hash).
+\begin{enumerate}
+  \item Desplácese hasta el final de ambos documentos. El botón \emph{He leído y acepto} solo se habilita al llegar al final de los dos.
+  \item Pulse \emph{He leído y acepto}. Si pulsa \emph{No acepto}, el computador sigue vinculado pero no podrá usar la aplicación hasta aceptar; hable con su empleador.
+\end{enumerate}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.46\textwidth]{capturas/trabajador-03-terminos.png}
+  \caption{Términos y privacidad. El texto que se ve es el borrador vigente del repositorio (datos ficticios en la cabecera).}
+\end{figure}
+
+Si más adelante hay una versión nueva de los términos, la aplicación muestra un aviso que usted puede leer cuando quiera: seguirá pudiendo marcar, pero no podrá decidir sobre telemetría nueva hasta leerla.
+
+\subsection{Crear su PIN}
+\begin{enumerate}
+  \item En \emph{Crea tu PIN de asistencia} escriba un PIN de \textbf{6 a 8 dígitos} y repítalo.
+  \item Evite números repetidos (\texttt{111111}), secuencias (\texttt{123456}) y los dígitos de su RUN: la aplicación los rechaza.
+  \item Pulse \emph{Crear PIN}.
+\end{enumerate}
+El PIN es personal: no lo comparta. No se guarda; la aplicación solo conserva una huella cifrada. Si se equivoca al marcar, la aplicación hace esperar cada vez más (hasta 60 segundos) pero nunca lo bloquea.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.46\textwidth]{capturas/trabajador-04-crear-pin.png}
+  \caption{Creación del PIN de asistencia.}
+\end{figure}
+
+\subsection{Marcar asistencia}
+La pantalla \emph{Asistencia} es la inicial. Muestra la hora del servidor (la oficial), su estado, la jornada y la colación de hoy, y el botón principal de la siguiente marca.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.46\textwidth]{capturas/trabajador-05-asistencia.png}\hfill
+  \includegraphics[width=0.46\textwidth]{capturas/trabajador-06-confirmar-con-pin.png}
+  \caption{Pantalla de asistencia y confirmación con PIN (datos ficticios).}
+  \label{fig:asistencia}
+\end{figure}
+
+\begin{enumerate}
+  \item Pulse el botón principal: \emph{Marcar entrada}, \emph{Iniciar colación}, \emph{Terminar colación} o \emph{Marcar salida}, según corresponda. Otras marcas están en \emph{Otras marcas}: siempre se pueden usar.
+  \item Escriba su PIN y pulse \emph{Confirmar}. El texto aclara: \emph{Se registrará con la hora del servidor al recibirla}.
+  \item Aparece el \emph{Comprobante de marca} (Figura~\ref{fig:comprobante}): tipo, fecha (\texttt{dd/mm/aa}), hora (\texttt{hh:mm:ss}) y el \emph{hash}, una huella única de 64 caracteres en grupos de cuatro. Pulse \emph{Copiar} para guardarlo. La aplicación también envía el comprobante a su correo personal registrado.
+\end{enumerate}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.46\textwidth]{capturas/trabajador-07-comprobante.png}
+  \caption{Comprobante de una marca (hash ficticio).}
+  \label{fig:comprobante}
+\end{figure}
+
+\paragraph{Si no hay conexión.} La marca igual se registra, con la hora de su computador, queda \emph{Pendiente de envío} y se envía sola al volver la conexión. Aparece un aviso de marcas pendientes.
+\paragraph{Si el PIN no coincide.} Aparece \emph{PIN incorrecto} con los segundos de espera. Use \emph{Olvidé mi PIN} para recibir un código por correo y crear uno nuevo.
+\paragraph{Si una marca muestra \emph{Hash no coincide}.} Guarde el comprobante y avise a su empleador; no la borre.
+\paragraph{Si hoy no tiene jornada pactada.} Aparece \emph{Hoy no tienes jornada pactada. Si trabajas, marca igual}.
+\paragraph{Si su contrato está excluido del control de jornada (artículo 22).} La pantalla lo explica y no le pide marcar.
+
+\subsection{Revisar sus registros y responder correcciones}
+En \emph{Registros} verá, arriba, las correcciones pendientes y, abajo, sus días con las marcas, el \emph{Tiempo faltante} y el \emph{Tiempo extra} que calcula el servidor. Elija el período: \emph{Esta semana}, \emph{Semana pasada}, \emph{Este mes}, \emph{Mes pasado} o \emph{Personalizado}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.46\textwidth]{capturas/trabajador-08-registros.png}
+  \caption{Registros y una corrección pendiente (datos ficticios).}
+\end{figure}
+
+Si su empleador propone corregir una marca, usted ve la marca original, la propuesta y el motivo, y tiene \textbf{48 horas} para responder:
+\begin{itemize}
+  \item \emph{Aceptar}: la corrección se consolida.
+  \item \emph{Oponerme}: se mantiene su marca original (pide confirmación).
+  \item Si no responde dentro del plazo, la corrección se consolida. En todos los casos la marca original queda guardada y las marcas corregidas llevan la indicación \emph{Corregida}.
+\end{itemize}
+\begin{nota}
+  Una corrección solo puede adelantar una entrada, atrasar una salida o agregar una marca olvidada; no puede perjudicarle. Si usted detecta un error, pídalo a su empleador dentro de las 48 horas siguientes.
+\end{nota}
+Sin conexión, \emph{Registros} muestra lo guardado en su computador (marcas enviadas y pendientes).
+
+\subsection{Telemetría opcional}
+En \emph{Telemetría} verá uno de estos estados:
+\begin{itemize}
+  \item \emph{Tu empleador no solicita telemetría de este equipo.} No hay nada que hacer: no se recolecta ningún dato.
+  \item \emph{Tu empleador solicita datos de este equipo.} Pulse \emph{Revisar solicitud} (Figura~\ref{fig:telemetria}). Cada categoría trae la descripción que escribió su empleador y \textbf{todas las casillas empiezan desmarcadas}.
+    Marque las que acepta y pulse \emph{Aceptar selección}, o pulse \emph{Rechazar todo}. Para aceptar debe marcar al menos una.
+  \item Con telemetría aceptada: una lista de categorías con su estado (\emph{Activa}, \emph{No aceptada}, \emph{No solicitada}, \emph{Durmiendo}, \emph{No disponible en este equipo}), \emph{Cambiar mi selección} y \emph{Retirar consentimiento}.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.46\textwidth]{capturas/trabajador-09-telemetria-solicitud.png}\hfill
+  \includegraphics[width=0.46\textwidth]{capturas/trabajador-10-consentimiento.png}
+  \caption{Solicitud de telemetría y consentimiento por categoría (datos ficticios).}
+  \label{fig:telemetria}
+\end{figure}
+
+\paragraph{Retirar el consentimiento.} Desde la ventana: \emph{Telemetría} y \emph{Retirar consentimiento}. Desde la bandeja: menú del icono y \emph{Retirar consentimiento\ldots} (solo mientras se recolecta). En ambos casos son dos pasos como máximo. Se borran de inmediato los datos locales aún no enviados.
+\paragraph{Qué nunca se recolecta.} Contenido de lo que escribe (solo se cuenta el número de pulsaciones y clics por minuto), direcciones completas de internet (solo el dominio), el contenido de sus archivos (solo nombre, extensión y hora, y solo en carpetas designadas), ni capturas de pantalla si trabaja a distancia o en modalidad mixta.
+La ubicación solo se usa en trabajo en terreno, en su horario y con una causa declarada por su empleador; si se toma una captura de pantalla, un aviso se lo informa antes de enviarla.
+
+\subsection{Mis datos y Ajustes}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.46\textwidth]{capturas/trabajador-11-mis-datos.png}\hfill
+  \includegraphics[width=0.46\textwidth]{capturas/trabajador-12-ajustes.png}
+  \caption{Mis datos y Ajustes (datos ficticios).}
+\end{figure}
+
+\paragraph{Mis datos.} \emph{Solicitar copia de mis datos} (acceso y portabilidad) y \emph{Solicitar eliminación de datos}. Los registros de asistencia se conservan 5 años por obligación legal y no se eliminan antes. El \emph{Historial de consentimiento} muestra sus decisiones.
+\paragraph{Ajustes.}
+\begin{itemize}
+  \item \emph{Cambiar PIN} (pide el actual y el nuevo dos veces) y \emph{Olvidé mi PIN} (código por correo).
+  \item \emph{Términos y privacidad}: versión aceptada y vigente; \emph{Leer de nuevo}.
+  \item \emph{Diagnóstico del sistema}: versión y tiempo de actividad del servicio, dirección de la API, diferencia con la hora del servidor, marcas pendientes, cola de telemetría, identificador del equipo, huella de la llave y estado de la bandeja. Úselo al reportar un problema.
+  \item \emph{Desvincular este equipo\ldots}: borra credenciales, PIN y telemetría no enviada. Sus marcas siguen guardadas en el servidor. Si hay marcas sin enviar, la aplicación lo advierte; conéctese antes. Para confirmar debe escribir \texttt{DESVINCULAR}.
+\end{itemize}
+
+\subsection{El icono de la bandeja}
+El icono cambia de color según la telemetría (verde: se recolecta; amarillo: en pausa, suspendida o fuera de horario; gris: no se recolecta; rojo: problema). El menú tiene:
+\emph{Abrir}, \emph{Marcar asistencia\ldots} (abre la ventana en Asistencia; no marca por usted), \emph{Qué se recolecta}, \emph{Retirar consentimiento\ldots} y \emph{Salir}.
+\emph{Salir} pide confirmación: si sale, la telemetría se detiene y no podrá marcar desde este equipo hasta volver a abrir la aplicación.
+
+\subsection{Si algo no funciona}
+\begin{longtable}{>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{10.6cm}}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Qué ve} & \textbf{Qué hacer} \\
+\midrule
+\endhead
+\emph{Servicio no disponible} & Pulse \emph{Reintentar conexión}. La ventana intenta iniciar el servicio y espera hasta 5 segundos. Si persiste, reinicie el computador y abra la aplicación. \\
+No ve el icono de la bandeja (Linux) & Falta el soporte de AppIndicator. La asistencia funciona; la telemetría no se inicia. Pida a soporte instalarlo. \\
+Marcas \emph{Pendiente de envío} & No hay conexión o el servidor no responde. Se envían solas. Revise \emph{Ajustes}, \emph{Diagnóstico}. \\
+\emph{Equipo desvinculado} & Su equipo ya no está vinculado a una organización activa o el acceso fue revocado. Pida un código nuevo y pulse \emph{Vincular nuevamente}. \\
+Mensaje de código vencido, ya usado o bloqueado & Pida un código nuevo a su empleador; espere la cuenta regresiva si se muestra. \\
+Aviso de manipulación (código de seguridad distinto) & No siga. Avise a su empleador y a soporte: puede haber sido suplantado el código. \\
+La hora del equipo difiere de la del servidor & No es un error: la aplicación usa la hora del servidor. \\
+\bottomrule
+\end{longtable}
+
+%% ====================================================================
+\clearpage
+\section{Parte B. Consola del administrador}
+\label{sec:parteB}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=0.78\textheight,angle=90]{pantallas-administrador.png}
+  \caption{Recorrido de pantallas de la consola del administrador (\texttt{pantallas-administrador.puml}).}
+  \label{fig:pantallas_admin}
+\end{figure}
+
+\subsection{Iniciar sesión}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{capturas/admin-01-inicio-sesion.png}
+  \caption{Inicio de sesión. El botón \emph{Entrar en modo demo} solo existe en compilaciones de demostración.}
+\end{figure}
+\begin{enumerate}
+  \item Elija \emph{Iniciar Sesión} o \emph{Crear Cuenta Admin} (nombre, organización, correo y contraseña de 8 a 128 caracteres con mayúscula, minúscula, número y símbolo). Una cuenta nueva tiene 14 días de prueba.
+  \item Pulse \emph{Acceder a la Consola}, o \emph{Continuar con Google} si su organización lo habilitó (se abre el navegador; la consola espera hasta 3 minutos y puede cancelar). Si no está configurado, el botón aparece deshabilitado con una explicación.
+  \item El servidor lo fija la organización al instalar: no se escribe en la pantalla.
+\end{enumerate}
+Si el servidor no responde, la consola muestra el error; \textbf{nunca} abre una sesión falsa.
+
+\subsection{Pasos obligatorios al comenzar}
+En este orden, la consola puede pedirle:
+\begin{enumerate}
+  \item \textbf{Términos del empleador.} Lea y acepte (se habilita al llegar al final).
+  \item \textbf{Suscripción.} Si está suspendida o cancelada aparece una pantalla de regularización con el botón \emph{Abrir en navegador}, \emph{Ya pagué, verificar de nuevo} y \emph{Cerrar sesión}. Sus trabajadores siguen pudiendo marcar y usted puede ver los reportes de asistencia en solo lectura.
+  \item \textbf{Nombre de la organización.} Se muestra a sus trabajadores en la pantalla de consentimiento.
+  \item \textbf{Llave de cifrado.} Si es la primera vez, la consola genera su llave (la única forma de leer la telemetría; el servidor nunca la tiene). Luego pide una \emph{contraseña maestra} de al menos 12 caracteres, dos veces, y ofrece
+    \emph{Guardar respaldo cifrado en el servidor} y \emph{Descargar archivo de respaldo (.tkb)}. Puede omitirlo, pero una alerta roja permanece hasta que exista al menos un respaldo.
+\end{enumerate}
+\begin{nota}
+  \textbf{La contraseña maestra no se puede recuperar} (no es la contraseña de la cuenta). Sin ella y sin respaldos, la telemetría histórica es ilegible. Guarde el archivo \texttt{.tkb} y la contraseña por separado y fuera de este equipo.
+  Generar una llave nueva cuando ya existe una es destructivo: desvincula a todos los trabajadores y exige marcar una casilla y escribir \texttt{GENERAR NUEVA LLAVE}.
+\end{nota}
+En un computador nuevo sin llave local, la consola ofrece recuperar con el archivo \texttt{.tkb}, con la contraseña maestra desde el servidor o, como último recurso, generar una nueva.
+
+\subsection{El tablero principal}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{capturas/admin-03-tablero.png}
+  \caption{Tablero principal (datos de demostración).}
+\end{figure}
+Arriba, el estado de su llave y los botones \emph{Autoprueba de descifrado} y \emph{Respaldos y llave}. Luego, los trabajadores por estado (\emph{Activos}, \emph{Esperando términos}, \emph{Invitados}, \emph{Revocados}) y por telemetría, el estado de la bóveda,
+las alertas y tres indicadores de asistencia: \emph{En jornada ahora}, \emph{Sin marcar hoy} y \emph{Correcciones pendientes}. Abajo, la lista de trabajadores con filtros por lugar, modalidad, rol y estado, y el botón \emph{Nuevo Trabajador}.
+
+\subsection{Datos de la empresa}
+Antes de crear trabajadores, complete \emph{Empresa}: tipo de persona, razón social, RUT del empleador (con dígito verificador), dirección de la casa matriz y al menos un \emph{lugar de trabajo}. Allí también se activa o desactiva la alerta de marcas faltantes (30 minutos) y se registran incidentes técnicos.
+Mientras falten estos datos, la consola le avisa en el tablero y al crear un trabajador.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{capturas/admin-10-empresa.png}
+  \caption{Empresa y parámetros legales (datos ficticios).}
+\end{figure}
+
+\subsection{Crear un trabajador y entregarle su código}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{capturas/admin-04-nuevo-trabajador.png}
+  \caption{Formulario \emph{Registrar Nuevo Trabajador}, secciones 1 a 3.}
+\end{figure}
+\begin{enumerate}
+  \item Pulse \emph{Nuevo Trabajador}.
+  \item \textbf{1. Identificación:} nombre completo, RUN (se valida el dígito verificador), correo personal (único; a él llegan los comprobantes de cada marca, debe ser un correo que controle el trabajador) y cargo.
+  \item \textbf{2. Lugar y modalidad:} lugar de trabajo, modalidad (presencial, teletrabajo o mixta) y rol para telemetría. La casilla \emph{Excluido de limitación de jornada (art. 22)} deshabilita el registro de asistencia de esa persona.
+  \item \textbf{3. Jornada pactada:} tipo de jornada, fecha desde la que rige, días, horas de entrada y salida y colación (\emph{Aplicar Lun--Vie 09:00--18:00} rellena una jornada típica). La consola muestra los totales y avisa, sin impedirlo, si se superan 10 horas diarias o el máximo semanal vigente.
+    Para teletrabajo o mixta exige una desconexión de al menos 12 horas.
+  \item \textbf{4. Telemetría (opcional):} las seis categorías empiezan apagadas. Puede no pedir ninguna: el trabajador igual podrá marcar. Cada categoría activada exige una descripción de 10 a 500 caracteres que el trabajador leerá tal cual. No se pueden pedir capturas de pantalla a trabajo remoto o mixto; la ubicación exige rol de terreno y una causa de seguridad o legal.
+  \item Defina la vigencia del código (por defecto 24 horas) y pulse \emph{Crear y Generar Enrolamiento}.
+\end{enumerate}
+
+Aparece la ventana \emph{Vinculación de Dispositivo Worker} (Figura~\ref{fig:enrolamiento}) con un código QR, el \emph{Código de Enrolamiento}, el \emph{Safety Code} de 12 dígitos y la hora de vencimiento.
+Solo se muestra después de que la consola verifica en su equipo que el servidor no sustituyó la llave. Entregue al trabajador el código o el QR (\emph{Copiar contenido del QR}, \emph{Guardar PNG}); si escribe el código a mano, léale el \emph{Safety Code} para que lo confirme.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{capturas/admin-06-enrolamiento.png}
+  \caption{Código y QR de vinculación. En esta captura de demostración el código y el \emph{Safety Code} son de relleno; los reales tienen 12 símbolos y 12 dígitos.}
+  \label{fig:enrolamiento}
+\end{figure}
+
+\begin{nota}
+  El código \textbf{se muestra una sola vez} y no queda guardado: al cerrar la ventana solo puede generar otro.
+\end{nota}
+
+\subsection{Detalle de un trabajador}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{capturas/admin-05-detalle-trabajador.png}
+  \caption{Detalle de un trabajador: acciones y pestañas (datos ficticios).}
+\end{figure}
+Pulse un trabajador para abrir su detalle. Las acciones dependen del estado: \emph{Generar código} (o \emph{Mover a equipo nuevo}), \emph{Revocar} y \emph{Eliminar} (pide escribir el nombre). Si el trabajador ya tiene un equipo, hay que \emph{Revocar} antes de generar un código nuevo.
+Las pestañas son: \emph{Asistencia} (resumen de los últimos 7 días), \emph{Jornada} (jornada vigente, historial de cambios y \emph{Configurar jornada}), \emph{Telemetría} (lo pedido y lo aceptado, \emph{Pausar} y \emph{Reanudar}) y \emph{Evidencia} (consentimientos y aceptación de términos, con exportación a CSV).
+
+\subsection{Asistencia en vivo}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{capturas/admin-02-asistencia-en-vivo.png}
+  \caption{Asistencia en vivo (datos de demostración).}
+\end{figure}
+Muestra, cada 60 segundos, el estado de cada trabajador: \emph{En jornada}, \emph{En colación}, \emph{Fuera de jornada} o \emph{Sin marcar hoy}, su última marca, las marcas de hoy y las alertas (por ejemplo, entrada no registrada). Filtre por lugar o estado, o busque por nombre o RUN. La flecha de cada fila abre sus marcas.
+
+\subsection{Marcas y correcciones}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{capturas/admin-07-marcas-y-correcciones.png}
+  \caption{Días y marcas de un trabajador (datos de demostración).}
+\end{figure}
+Elija el trabajador y el período (hasta 62 días). La tabla muestra, por día, la jornada pactada, las marcas, el tiempo faltante y el extra (calculados por el servidor al segundo) y las observaciones, con la leyenda de abreviaturas de la Resolución. Un día laboral sin marcas aparece como \emph{Sin marcas} hasta que usted califica la ausencia: el sistema nunca la califica por su cuenta.
+
+\paragraph{Proponer una corrección.}
+\begin{enumerate}
+  \item Pulse \emph{Proponer corrección}.
+  \item Elija \emph{Modificar marca existente} o \emph{Agregar marca olvidada}, el trabajador, el tipo de marca, la fecha y la hora (hh:mm:ss, hora de Chile continental) y el \emph{Motivo legal} (entre 5 y 500 caracteres; el trabajador y la Dirección del Trabajo lo verán).
+  \item Marque \emph{Confirmo que esta corrección no perjudica al trabajador} y envíe.
+\end{enumerate}
+El trabajador recibe un correo y tiene 48 horas para oponerse; si se opone, la marca original se mantiene. Solo puede corregir desde el día hábil siguiente y solo adelantando una entrada, atrasando una salida o agregando una marca. En \emph{Registro de correcciones} verá su estado (\emph{Pendiente}, \emph{Aceptada}, \emph{Opuesta}, \emph{Consolidada}, \emph{Retirada}) y podrá retirar una pendiente.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.80\textwidth]{capturas/admin-08-proponer-correccion.png}
+  \caption{Formulario \emph{Proponer Corrección de Asistencia} (parte superior).}
+\end{figure}
+
+\subsection{Reportes legales}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{capturas/admin-09-reportes-legales.png}
+  \caption{Reporte de asistencia con vista previa. El contenido es de demostración.}
+\end{figure}
+La consola ofrece los seis reportes de la Resolución Exenta N° 38 de la Dirección del Trabajo, con sus nombres: \emph{Reporte de asistencia}, \emph{Reporte de jornada diaria}, \emph{Reporte de domingos y/o días festivos}, \emph{Reporte de modificaciones y/o alteraciones de turnos}, \emph{Reporte diario} y \emph{Reporte de incidentes técnicos}.
+\begin{enumerate}
+  \item Elija el reporte en la lista de la izquierda.
+  \item Defina los filtros, en cualquier orden: trabajadores, período (\emph{Última semana}, \emph{Última quincena}, \emph{Mes anterior} o un rango de fechas), tipo de jornada, lugar de trabajo, cargo o el hash de una marca. Sin selección se incluyen todos.
+  \item Pulse \emph{Generar} para ver la vista previa. Las cifras las calcula el servidor; la consola solo las muestra. Los valores alterados por una corrección llevan un asterisco.
+  \item Descargue con \emph{Excel}, \emph{PDF} o \emph{Word}, o use \emph{Imprimir}. Los archivos se guardan en su carpeta \emph{Descargas} sin sobrescribir los anteriores.
+\end{enumerate}
+
+\subsection{Bóveda y cumplimiento}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{capturas/admin-11-boveda-cumplimiento.png}
+  \caption{Bóveda y cumplimiento (datos de demostración).}
+\end{figure}
+Aquí se administra la llave: ver la huella local y la registrada, \emph{Exportar respaldo (.tkb)}, \emph{Respaldar en el servidor}, \emph{Importar respaldo} y \emph{Generar nueva llave} (destructivo, con doble confirmación).
+Más abajo están los \emph{Dispositivos autorizados} (renombrar o revocar; no se puede revocar el último activo y revocar el actual cierra la sesión), la \emph{Suscripción} (\emph{Gestionar suscripción} abre el portal de pago en el navegador),
+los documentos legales aceptados y el aviso de que el sistema \textbf{no está autorizado ni certificado por la Dirección del Trabajo}.
+
+\subsection{Bloqueo automático}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{capturas/admin-12-bloqueo-automatico.png}
+  \caption{Consola bloqueada.}
+\end{figure}
+Tras un período sin actividad (5, 10, 15 o 30 minutos; se elige abajo a la izquierda, por defecto 5) o al pulsar \emph{Bloquear}, la consola borra de la memoria los datos descifrados y pide su contraseña. Con cuentas que solo usan Google, vuelva a iniciar sesión con Google.
+Tras 5 contraseñas incorrectas se cierra la sesión por seguridad.
+
+\subsection{Vistas de telemetría}
+En la sección \emph{Telemetría} del menú están \emph{Actividad del Sistema}, \emph{Navegación de Red (FQDN)}, \emph{Productividad \& Capturas}, \emph{Actividad de Archivos} y \emph{Ubicación en Terreno (FIELD)}. Elija un trabajador y un rango; la consola descarga los datos cifrados y los descifra en su equipo, con una barra de avance de dos fases.
+Una categoría que el trabajador no aceptó aparece como \emph{No recolectado para este trabajador}. La ubicación no se muestra para trabajadores de oficina.
+
+\subsection{Si algo no funciona}
+\begin{longtable}{>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{10.6cm}}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Qué ve} & \textbf{Qué hacer} \\
+\midrule
+\endhead
+Pantalla de suscripción suspendida o cancelada & Use \emph{Abrir en navegador}, pague y pulse \emph{Ya pagué, verificar de nuevo}. Mientras tanto puede ver los reportes de asistencia. \\
+Aviso de llave distinta a la registrada & No cree una llave nueva. Exporte la actual por si descifra datos antiguos y restaure la registrada desde un respaldo \texttt{.tkb} o desde el servidor. \\
+\emph{Este equipo fue revocado desde otra sesión} & Otra sesión revocó este equipo. Inicie sesión de nuevo. \\
+No puede crear trabajadores & Complete los datos de \emph{Empresa} y verifique que la llave esté cargada. \\
+\emph{Continuar con Google} deshabilitado & Esta instalación no trae la configuración de Google; use correo y contraseña. \\
+Olvidó la contraseña maestra & No se puede recuperar. Busque un archivo \texttt{.tkb} y su contraseña; si no existen, la telemetría anterior se pierde y debe crear una llave nueva. La asistencia no se afecta. \\
+\bottomrule
+\end{longtable}
+
+%% ====================================================================
+\section{Preguntas frecuentes}
+
+\begin{description}[style=nextline,font=\bfseries]
+  \item[¿La aplicación me marca sola la entrada o la salida?] No. Solo se marca con su botón y su PIN. Ninguna otra acción (encender el equipo, iniciar sesión, la telemetría o un horario) crea una marca.
+  \item[¿Qué pasa si no tengo internet?] La marca se guarda con la hora de su equipo y se envía sola al volver. La hora oficial es la del servidor al recibirla.
+  \item[¿Mi empleador ve lo que hago en el computador?] Solo si usted acepta categorías de telemetría, y solo lo que cada categoría describe (por ejemplo, conteo de pulsaciones, no lo que escribe). Puede retirar su consentimiento cuando quiera.
+  \item[¿Se puede borrar una marca?] No. Las marcas son inalterables; un error se corrige con el procedimiento de 48 horas, y la marca original siempre se conserva.
+  \item[¿El sistema está certificado por la Dirección del Trabajo?] No. Aplica la Resolución Exenta N° 38 de 2024, pero no hay una autorización de la Dirección del Trabajo. Esto también lo indica la propia aplicación.
+  \item[¿Dónde se guarda mi PIN?] En ninguna parte: solo una huella cifrada en el llavero del sistema operativo.
+\end{description}
+
+%% ====================================================================
+\section{Glosario}
+
+\begin{glosario}
+  \termino{Código de seguridad}{12 dígitos que el trabajador y el administrador comparan para confirmar que el código de vinculación no fue alterado.}
+  \termino{Comprobante}{Constancia de una marca: tipo, fecha, hora y hash.}
+  \termino{Contraseña maestra}{Contraseña que protege el respaldo de la llave del administrador; no se puede recuperar.}
+  \termino{Hash}{Huella de 64 caracteres que identifica una marca y la encadena con la anterior.}
+  \termino{Llave}{Par de claves del administrador; la privada descifra la telemetría y nunca sale de su equipo.}
+  \termino{Marca}{Registro de inicio o término de jornada o de colación.}
+  \termino{PIN}{Código personal de 6 a 8 dígitos que confirma cada marca.}
+  \termino{R38}{Resolución Exenta N° 38 de 2024 de la Dirección del Trabajo, sobre registro electrónico de asistencia.}
+  \termino{Telemetría}{Datos opcionales de uso del computador, cifrados en origen; requieren consentimiento por categoría.}
+\end{glosario}
+
+%% ====================================================================
+\section{Apéndice. Cómo se generaron las capturas}
+\label{sec:capturas}
+
+Las capturas son imágenes de la interfaz web compilada de cada aplicación, tomadas con Chrome sin ventana mediante el script \texttt{docs/\allowbreak{}informes/\allowbreak{}manual-usuario/\allowbreak{}capturas/\allowbreak{}generar-capturas.mjs}, que se puede ejecutar de nuevo:
+\begin{itemize}
+  \item \textbf{Consola del administrador:} compilada con \texttt{VITE\_DEMO\_MODE=true}, el almacén de datos ficticios en memoria que trae el propio producto. No hay servidor ni llavero.
+  \item \textbf{Aplicación del trabajador:} el producto no tiene datos de demostración de asistencia, de modo que el script reemplaza la capa que habla con el servicio local por respuestas inventadas. La interfaz que se ve es la real; los datos (nombres, horas, hashes) son ficticios.
+    Los textos legales de la captura de términos son los reales del repositorio, que están en borrador.
+  \item Las capturas son de 1280\,$\times$\,840 píxeles (consola) y 480\,$\times$\,720 (trabajador), con el tema oscuro de la aplicación. No se capturó la bandeja del sistema, que es del sistema operativo.
+\end{itemize}
+Por tratarse de una simulación, estas capturas no demuestran el funcionamiento contra un servidor real.
+
+\end{document}

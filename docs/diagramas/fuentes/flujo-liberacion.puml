@@ -1,0 +1,40 @@
+@startuml flujo-liberacion
+!include ../../plantilla/estilo.puml
+title Flujo de Proceso: Liberación de instaladores (.github/workflows/release.yml)
+
+start
+
+:El dueño completa los marcadores de docs/md/legal/\ny configura TELEMETRY_API_URL (https://) y los secretos de firma\nen GitHub (variables y secretos del repositorio);
+
+:Se publica una etiqueta v*\n(o se ejecuta el workflow a mano con workflow_dispatch);
+
+partition "Trabajo pre-check (ubuntu-24.04)" {
+  if (¿TELEMETRY_API_URL definida y empieza con https://?) then (sí)
+    :cargo test -p telemetry-crypto-core;
+  else (no)
+    :Falla el trabajo (SEC-10)\nno se compila ningún instalador;
+    stop
+  endif
+}
+
+partition "Matriz build-installers (4 destinos, fail-fast desactivado)" {
+  note right
+    aarch64-apple-darwin y x86_64-apple-darwin (macos-latest)
+    x86_64-pc-windows-msvc (windows-latest)
+    x86_64-unknown-linux-gnu (ubuntu-24.04, deb y AppImage)
+  end note
+  :admin-client: npm ci + npm run tauri build\nbuild.rs exige URL https (SEC-10)\ny textos legales sin marcadores (LEG-06);
+  :worker-client: npm ci + npm run tauri build\nbeforeBuildCommand ejecuta npm run sidecar\n(cargo build --release -p agent con las mismas compuertas);
+  :Reúne .dmg, .app.tar.gz, .deb, .AppImage, .msi y -setup.exe\nen dist-artifacts/ y los sube como artefacto;
+}
+
+partition "Trabajo release-draft (ubuntu-24.04)" {
+  :Descarga todos los artefactos;
+  :Genera SHA256SUMS.txt (orden de colación C);
+  :Crea la release de GitHub en BORRADOR\n(draft: true);
+}
+
+:El dueño revisa los instaladores y publica la release a mano;
+
+stop
+@enduml
