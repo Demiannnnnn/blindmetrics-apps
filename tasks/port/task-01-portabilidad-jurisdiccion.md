@@ -8,6 +8,12 @@ una modularización perfecta ni servicios aparte, sino **bajo acoplamiento**: qu
 RUT → DNI, otra autoridad tributaria, otros feriados) sea tocar **un módulo**, no todo el proyecto. Además el
 código debe ser modular, legible y sin duplicación.
 
+**Núcleo vs. capa del país** (criterio del dueño): el **núcleo** es lo que funciona igual en cualquier país y se
+reutiliza tal cual (p. ej. telemetría: recolección y análisis de métricas; ventas: productos, clientes, compras,
+ventas, descuentos, inventario; remuneraciones: trabajadores, contratos, jornadas). La **capa del país** es lo
+que cambia por país: autoridad tributaria (SII), impuestos y tasas (IVA), leyes laborales y su autoridad (DT/R38),
+previsión (Previred/AFP/Isapre), identificación (RUT), feriados, textos legales. Portar = mismo núcleo + otra capa.
+
 ## Qué hacer
 1. **Agregar la regla al repo** (sin tocar código de producción):
    - `.ai-context/constraints.md`, reglas `PORT-01..PORT-04`:
