@@ -1,0 +1,695 @@
+\documentclass{../../plantilla/raysac-informe}
+
+\producto{blindmetrics-apps}
+\titulo{Informe de Seguridad: Modelo de Amenazas STRIDE, Activos, Controles Criptográficos y Gestión de Secretos}
+\titulocorto{Informe de Seguridad}
+\version{0.1.0}
+\fecha{2026-12-01}
+\clasificacion{Uso interno}
+\autor{raysac}
+
+\begin{document}
+
+\portada
+
+\begin{controlversiones}
+  \cvfila{0.1.0}{2026-12-01}{raysac}{Versión inicial (HDOC-03). Inventario de activos y superficies, modelo de amenazas STRIDE sobre el diagrama de límites de confianza, controles implementados con referencia a los identificadores SEC, PROC, DP y BILL y a su código y pruebas, gestión de secretos, registro y auditoría, respuesta a incidentes, cadena de suministro y lista de brechas con severidad. Todas las afirmaciones provienen de la lectura del código y de las pruebas del repositorio en el commit a1921a8.}
+\end{controlversiones}
+
+\avisolegalestandar
+
+\begin{nota}
+  Este informe describe lo que el código del repositorio hace. Lo que depende del servidor (\texttt{telemetry-api}) o del portal
+  (\texttt{telemetry-web}) se cita desde \texttt{.ai-context/\allowbreak{}} y se marca \emph{Servidor}: no se pudo verificar desde este repositorio.
+  No es una auditoría independiente ni una prueba de penetración.
+\end{nota}
+
+\clearpage
+\preliminares
+
+%% ====================================================================
+\section{Resumen ejecutivo}
+
+\subsection{Postura general}
+Las aplicaciones separan los secretos de la interfaz web: las llaves, los tokens y el verificador del PIN viven en procesos Rust y en
+el llavero del sistema operativo, y la ventana de usuario solo puede pedir acciones. La telemetría se cifra en el equipo del
+trabajador con una llave pública fijada del administrador (X25519, HKDF-SHA256 y AES-256-GCM) y el servidor solo almacena
+texto cifrado. Los datos de asistencia, en cambio, son legibles por el servidor por mandato de la Resolución Exenta N° 38 y se protegen
+con un hash SHA-256 encadenado. Las compilaciones \texttt{release} abortan ante un pánico (\texttt{panic = "abort"}).
+
+\subsection{Fortalezas verificadas}
+\begin{enumerate}
+  \item Criptografía centralizada en \texttt{telemetry-crypto-core}: ninguna de las dos aplicaciones importa \texttt{aes-gcm}, \texttt{x25519-dalek},
+    \texttt{hkdf} ni \texttt{argon2} (SEC-02, búsqueda en el código).
+  \item Respaldo de la llave del administrador con Argon2id (64 MiB, 3 pasadas, 4 carriles), AES-256-GCM con datos asociados y validación de
+    los parámetros antes de derivar la llave (SEC-12), con vector de referencia verificado de forma independiente.
+  \item Fijación de la llave del administrador con compromiso SHA-256 verificado en el equipo del trabajador y en el del administrador (SEC-07, SEC-08).
+  \item Canal local entre servicio y ventana autenticado con token de sesión, directorio de ejecución con permisos 0700, límites de tamaño,
+    de conexiones y de tiempo (SEC-18).
+  \item Renovación de sesión de vuelo único y cierre inmediato ante \texttt{DEVICE\_\allowbreak{}REVOKED} en ambas aplicaciones (SEC-14).
+\end{enumerate}
+
+\subsection{Brechas más relevantes}
+La Tabla~\ref{tab:resumen_brechas} resume las brechas. El detalle, con severidad y acción propuesta, está en la sección~\ref{sec:brechas}.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l X l}
+\toprule
+\rowcolor{raysacrow}
+\textbf{ID} & \textbf{Brecha} & \textbf{Severidad} \\
+\midrule
+B-01 & SEC-09: el administrador no compara el \texttt{worker\_\allowbreak{}id} y la categoría del interior del sobre con los del registro; el agente sí los incluye. & Alta \\
+B-02 & Sin análisis automático de vulnerabilidades de dependencias (ni \texttt{cargo audit}, \texttt{cargo deny} ni Dependabot) en CI. & Alta \\
+B-03 & Sin procedimiento de respuesta a incidentes ni de notificación documentado en el repositorio. & Alta \\
+B-04 & El sobre cifrado no autentica al remitente: un servidor malicioso puede fabricar telemetría válida para cualquier trabajador. & Media \\
+B-05 & Los archivos \texttt{offline.db} y \texttt{config.json} se crean sin permisos explícitos; \texttt{offline.db} guarda las marcas en claro. & Media \\
+B-06 & El contador de intentos de PIN solo vive en la memoria del proceso y se reinicia con el servicio. & Media \\
+B-07 & El auto-bloqueo del administrador lo dispara un temporizador de la interfaz web; la interfaz ofrece 5 a 30 minutos y la regla pide 1 a 60. & Media \\
+B-08 & En Windows el canal local es una tubería con nombre sin lista de control de acceso propia (riesgo aceptado en la revisión previa a integración). & Media \\
+B-09 & Las acciones de GitHub se fijan por etiqueta y no por commit; los secretos de firma llegan como variables de entorno al paso de compilación. & Media \\
+B-10 & Cuatro bloques \texttt{unsafe} en el servicio (FFI de bandeja y de tiempo de inactividad) frente a la afirmación del README de que no existen. & Baja \\
+B-11 & La hoja de estilos permite \texttt{'unsafe-inline'} (\texttt{style-src}) en ambas aplicaciones. & Baja \\
+B-12 & El PIN se digita en la ventana web y existe como cadena de JavaScript hasta que se envía al servicio. & Baja \\
+B-13 & Sin firma digital del servidor ni sello de tiempo de un tercero: la cadena de hashes es detectable por quien tenga comprobantes, pero no prueba no repudio. & Media \\
+\bottomrule
+\end{tabularx}
+\caption{Resumen de brechas de seguridad (detalle en la sección~\ref{sec:brechas}).}
+\label{tab:resumen_brechas}
+\end{table}
+
+%% ====================================================================
+\section{Alcance y método}
+
+\subsection{Alcance}
+\begin{itemize}
+  \item \textbf{Dentro del alcance:} \texttt{telemetry-crypto-core}, \texttt{agent-ipc}, \texttt{agent} (servicio), \texttt{agent-ui-core} y la interfaz del
+    trabajador, \texttt{admin-client-core} y la interfaz del administrador, scripts de compilación (\texttt{build.rs}), configuración de Tauri y
+    flujos de GitHub Actions (\texttt{.github/\allowbreak{}workflows/\allowbreak{}}).
+  \item \textbf{Fuera del alcance:} el servidor, el portal web y su infraestructura (repositorios hermanos); el sistema operativo y el hardware
+    del usuario; la seguridad física; pruebas de penetración.
+\end{itemize}
+
+\subsection{Método}
+\begin{enumerate}
+  \item Inventario de activos y de superficies a partir de \texttt{.ai-context/\allowbreak{}security-model.md}, \texttt{architecture.md} y el código.
+  \item Diagrama de flujos de datos con límites de confianza (Figura~\ref{fig:limites}); amenazas clasificadas con STRIDE
+    (suplantación, manipulación, repudio, divulgación de información, denegación de servicio y elevación de privilegios).
+  \item Cada control se contrastó con el código y se enlazó a una prueba. Cuando la regla de \texttt{constraints.md} no se cumple por completo se
+    declara como brecha, aunque la regla figure como vigente.
+  \item Búsquedas de patrones en el árbol de fuentes (\texttt{unsafe}, \texttt{unwrap}, importaciones criptográficas, \texttt{localStorage},
+    permisos de archivo, registros).
+\end{enumerate}
+
+\subsection{Convención de rutas}
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Abreviatura} & \textbf{Directorio del repositorio} \\
+\midrule
+\texttt{crypto/\allowbreak{}} & \texttt{telemetry-crypto-core/\allowbreak{}src/\allowbreak{}} \\
+\texttt{agent/\allowbreak{}} & \texttt{worker-client/\allowbreak{}service/\allowbreak{}src/\allowbreak{}} (crate \texttt{agent}) \\
+\texttt{ipc/\allowbreak{}} & \texttt{worker-client/\allowbreak{}ipc/\allowbreak{}src/\allowbreak{}} (crate \texttt{agent-ipc}) \\
+\texttt{wtauri/\allowbreak{}} & \texttt{worker-client/\allowbreak{}src-tauri/\allowbreak{}} (crate \texttt{agent-ui-core}) \\
+\texttt{adm/\allowbreak{}} & \texttt{admin-client/\allowbreak{}src-tauri/\allowbreak{}src/\allowbreak{}} (crate \texttt{admin-client-core}) \\
+\texttt{admui/\allowbreak{}} & \texttt{admin-client/\allowbreak{}src/\allowbreak{}} (interfaz React del administrador) \\
+\bottomrule
+\end{tabularx}
+\caption{Abreviaturas de rutas.}
+\label{tab:rutas}
+\end{table}
+
+%% ====================================================================
+\section{Activos}
+
+{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.9cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{3.4cm}}
+\caption{Inventario de activos, ubicación y propiedad de seguridad más relevante.}\label{tab:activos}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{ID} & \textbf{Activo} & \textbf{Ubicación} & \textbf{Propiedad crítica} & \textbf{Referencia} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{ID} & \textbf{Activo} & \textbf{Ubicación} & \textbf{Propiedad crítica} & \textbf{Referencia} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+A1 & Llave privada del administrador (\texttt{K\_\allowbreak{}admin\_\allowbreak{}priv}, X25519) & Llavero del SO (\texttt{TelemetryAdminVault}, cuenta \texttt{admin\_\allowbreak{}master\_\allowbreak{}key\_\allowbreak{}v1}); copia cifrada en archivo \texttt{.tkb} y en la bóveda del servidor & Confidencialidad; sin ella la telemetría histórica es irrecuperable & SEC-03, SEC-04, SEC-12 \\
+A2 & Contraseña maestra y llave de cifrado derivada (KEK) & Memoria del proceso, \texttt{Zeroizing}; no se guardan & Confidencialidad & SEC-12 \\
+A3 & Respaldos \texttt{.tkb} v2 & Archivo 0600 en Descargas del administrador; bóveda del servidor & Confidencialidad e integridad & SEC-12, SEC-13 \\
+A4 & Tokens del administrador: acceso (15 min) y renovación (7 días) & Acceso: memoria de Rust. Renovación: llavero del SO (\texttt{admin\_\allowbreak{}refresh\_\allowbreak{}token}) & Confidencialidad; revocabilidad & SEC-05, SEC-14 \\
+A5 & Tokens del trabajador (acceso y renovación) & Llavero del SO (\texttt{TelemetryWorker}) & Confidencialidad; revocabilidad & SEC-05 \\
+A6 & PIN y su verificador Argon2id & El PIN no se guarda; verificador en llavero (\texttt{pin\_\allowbreak{}verifier}) & Confidencialidad; resistencia a adivinación & SEC-19, SEC-20 \\
+A7 & Marcas de asistencia y cadena de hashes & Servidor (fuente de verdad) y diario local \texttt{marks} en \texttt{offline.db} & Integridad, disponibilidad, no repudio & ATT-03, ATT-05, SEC-21 \\
+A8 & Telemetría en claro (descifrada) & Memoria del administrador mientras la sesión esté desbloqueada & Confidencialidad & SEC-11, PERF-07 \\
+A9 & Telemetría cifrada (sobres) & Cola local del trabajador (máx. 7 días, 100 MiB) y servidor & Confidencialidad frente al servidor & SEC-01 \\
+A10 & Llave pública fijada del administrador y su huella & Llavero del SO del trabajador (\texttt{pinned\_\allowbreak{}admin\_\allowbreak{}public\_\allowbreak{}key}, \texttt{pinned\_\allowbreak{}fingerprint}) & Integridad (evitar sustitución) & SEC-07, SEC-08 \\
+A11 & Código y QR de enrolamiento & Servidor (solo hash SHA-256); canal físico & Confidencialidad temporal; uso único & SEC-07 \\
+A12 & Token de sesión IPC y socket local & Directorio de ejecución 0700 (\texttt{ipc.token} 0600) & Confidencialidad local & SEC-18 \\
+A13 & Textos legales y evidencia de aceptación (\texttt{documento}, \texttt{versión}, \texttt{hash}) & Incrustados en los binarios; evidencia en el servidor & Integridad & LEG-04 \\
+A14 & URL del servidor & Fija en tiempo de compilación (\texttt{TELEMETRY\_\allowbreak{}API\_\allowbreak{}URL}) & Integridad (no redirigible) & SEC-10 \\
+A15 & Artefactos de instalación y secretos de firma & GitHub Releases; secretos de GitHub Actions & Integridad y autenticidad & Sección~\ref{sec:suministro} \\
+\end{longtable}
+}
+
+%% ====================================================================
+\section{Arquitectura de seguridad y límites de confianza}
+
+La Figura~\ref{fig:limites} muestra los tres límites de confianza: el equipo del trabajador, el equipo del administrador e Internet
+(donde viven el servidor y los proveedores de identidad). Dentro de cada equipo, la ventana web es la parte menos confiable
+y el proceso en Rust la más confiable.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{limites-confianza.png}
+  \caption{Límites de confianza y flujos de datos con la categoría STRIDE dominante de cada flujo.}
+  \label{fig:limites}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{componentes.png}
+  \caption{Contenedores y componentes de las aplicaciones (referencia para los nombres de módulos citados).}
+  \label{fig:componentes_seg}
+\end{figure}
+
+\subsection{Decisiones de diseño con efecto en seguridad}
+\begin{itemize}
+  \item \textbf{Telemetría de extremo a extremo; asistencia legible por el servidor.} El registro de asistencia debe poder leerlo el
+    servidor para emitir comprobantes por correo, verificar hashes, calcular reportes y dar acceso a la Dirección del Trabajo
+    (R38 arts. 8, 12, 17, 27). La llave del administrador no interviene en la asistencia (SEC-21).
+  \item \textbf{Dos procesos en el equipo del trabajador.} El servicio (\texttt{agent}) concentra red, secretos y colectores; la ventana
+    (\texttt{agent-ui}) solo habla con el servicio por IPC local y no tiene capacidades de Tauri más allá de recibir eventos
+    (\texttt{worker-client/\allowbreak{}src-tauri/\allowbreak{}capabilities/\allowbreak{}default.json}).
+  \item \textbf{URL del servidor fija.} Se incrusta al compilar y las compilaciones \texttt{release} exigen \texttt{https:/\allowbreak{}/\allowbreak{}}; el usuario no la
+    puede cambiar y un QR de enrolamiento de otro servidor se rechaza.
+  \item \textbf{Sin plugins de Tauri con permisos.} Ninguna aplicación declara plugins de shell, sistema de archivos ni apertura de enlaces;
+    el administrador abre URLs con el crate \texttt{open} desde Rust y solo después de \texttt{validate\_\allowbreak{}external\_\allowbreak{}url}.
+\end{itemize}
+
+%% ====================================================================
+\section{Superficies de ataque}
+
+{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.9cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{3.0cm}}
+\caption{Superficies de ataque y control principal.}\label{tab:superficies}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{ID} & \textbf{Superficie} & \textbf{Qué se expone} & \textbf{Control principal} & \textbf{Brecha asociada} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{ID} & \textbf{Superficie} & \textbf{Qué se expone} & \textbf{Control principal} & \textbf{Brecha asociada} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+S1 & WebView de cada aplicación & Código JavaScript con acceso a los comandos de Tauri & CSP \texttt{script-src 'self'}; sin tokens ni llaves en JS & B-11, B-12 \\
+S2 & Comandos de Tauri & 29 comandos en la ventana del trabajador y 70 en la del administrador (atributos \texttt{\#[tauri::command]}) & Validación en Rust; acciones destructivas con doble confirmación en Rust & -- \\
+S3 & IPC local servicio-ventana & Socket Unix (macOS y Linux) o tubería con nombre (Windows) & Directorio 0700, socket 0600, token, límites & B-08 \\
+S4 & Red (HTTPS hacia la API) & Tokens, marcas, sobres cifrados & TLS con \texttt{rustls}; URL fija; renovación de vuelo único & -- \\
+S5 & Escucha de OAuth en bucle local & Puerto efímero en 127.0.0.1 durante el inicio con Google & PKCE S256, \texttt{state}, \texttt{nonce}, 180 s, una sola redirección & -- \\
+S6 & Importación de archivos y QR & Archivos \texttt{.tkb} y \texttt{.vault}; imagen o portapapeles con QR de enrolamiento & Tamaño máximo, JSON estricto, parámetros validados antes de derivar & -- \\
+S7 & Llavero del sistema operativo & Tokens, llaves, verificador del PIN & Servicios \texttt{TelemetryWorker} y \texttt{TelemetryAdminVault}; sin respaldo en texto plano & -- \\
+S8 & Archivos locales & \texttt{config.json}, \texttt{offline.db}, \texttt{ipc.token}, archivos \texttt{.tkb} y reportes descargados & Sin secretos en \texttt{config.json}; 0600 en \texttt{.tkb} y reportes & B-05 \\
+S9 & Cadena de suministro & Crates de Rust y paquetes npm; acciones de CI & Archivos de bloqueo; \texttt{npm ci} en CI & B-02, B-09 \\
+S10 & Compilación y publicación & Variables de entorno, secretos de firma, artefactos & Puerta \texttt{pre-check} de \texttt{https:/\allowbreak{}/\allowbreak{}}; borrador de publicación; \texttt{SHA256SUMS.txt} & B-09 \\
+S11 & Permisos del SO & Accesibilidad y grabación de pantalla (macOS); portales de Wayland & Solicitud explícita con pantalla explicativa (PLAT-03) & -- \\
+S12 & Bandeja y notificaciones & Icono persistente y avisos & Sin bandeja no se inician los colectores (PROC-02) & -- \\
+\end{longtable}
+}
+
+%% ====================================================================
+\section{Modelo de amenazas STRIDE}\label{sec:stride}
+
+Cada fila indica la amenaza, la categoría STRIDE (S suplantación, T manipulación, R repudio, I divulgación de información,
+D denegación de servicio, E elevación de privilegios), el control implementado, el riesgo residual y el estado.
+\emph{Cumple} significa que el control existe y tiene prueba; \emph{Parcial} que existe con una limitación; \emph{Brecha}
+que falta o no se verifica.
+
+{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.9cm}>{\raggedright\arraybackslash}p{0.9cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{1.5cm}}
+\caption{Amenazas, controles y riesgo residual (STRIDE).}\label{tab:stride}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{ID} & \textbf{Cat.} & \textbf{Amenaza} & \textbf{Control y evidencia} & \textbf{Riesgo residual} & \textbf{Estado} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{ID} & \textbf{Cat.} & \textbf{Amenaza} & \textbf{Control y evidencia} & \textbf{Riesgo residual} & \textbf{Estado} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\multicolumn{6}{l}{\textbf{WebView y comandos}} \\
+T-01 & E, I & Inyección de script en la ventana (XSS) & CSP de producción \texttt{default-src 'self'; script-src 'self'} en ambas apps; la del administrador sin \texttt{unsafe-eval} verificada por \texttt{admin-client/\allowbreak{}test/\allowbreak{}csp.test.mjs}; \texttt{img-src} del administrador admite \texttt{https:}, \texttt{data:} y \texttt{blob:} para mapas y QR & Un XSS vería lo que está en pantalla y podría pedir acciones al servicio; \texttt{style-src 'unsafe-inline'} sigue permitido; la ventana del trabajador no tiene una prueba equivalente de CSP & Parcial (B-11) \\
+T-02 & T, E & Una ventana comprometida invoca comandos & Los comandos validan sus entradas en Rust (UUID, categorías, rangos de fecha, URL); cambio de llave exige \texttt{acknowledge\_\allowbreak{}data\_\allowbreak{}loss} y la frase \texttt{GENERAR NUEVA LLAVE} comprobadas en Rust (\texttt{test\_\allowbreak{}vault\_\allowbreak{}generate\_\allowbreak{}new\_\allowbreak{}key\_\allowbreak{}requires\_\allowbreak{}double\_\allowbreak{}confirmation}); la ventana del trabajador no tiene capacidades de shell ni de archivos & Puede ejecutar cualquier acción que el usuario pueda; una marca todavía requiere el PIN & Cumple \\
+T-03 & I & Captura del PIN al teclearlo en la ventana & El PIN cruza el IPC como \texttt{Zeroizing<String>} y no se registra (\texttt{test\_\allowbreak{}attendance\_\allowbreak{}pin\_\allowbreak{}never\_\allowbreak{}logged}) & En JavaScript el PIN es una cadena que no se puede borrar de forma determinista & Parcial (B-12) \\
+\multicolumn{6}{l}{\textbf{Canal local entre servicio y ventana}} \\
+T-04 & S, E & Otro usuario del equipo se conecta al servicio & Directorio 0700 con rechazo de enlaces simbólicos y dueños ajenos; socket 0600; token de 32 bytes en archivo 0600 comparado en tiempo constante; \emph{handshake} de 5 s (\texttt{test\_\allowbreak{}ipc\_\allowbreak{}handshake\_\allowbreak{}timeout}) & En Windows la tubería no tiene ACL propia; depende del archivo de token en el perfil del usuario & Parcial (B-08) \\
+T-05 & S & Un proceso del mismo usuario suplanta la ventana & Mismo límite de confianza que la sesión del usuario (podría leer el llavero desbloqueado); el PIN sigue protegiendo cada marca & Aceptado: la sesión del usuario es el límite & Cumple (riesgo aceptado) \\
+T-06 & D & Inundación de conexiones o tramas & Máximo 16 conexiones simultáneas (el resto recibe \texttt{BUSY}); tramas de hasta 1 MiB; tiempos de espera & Un proceso local puede ocupar las 16 conexiones y degradar la ventana & Cumple \\
+T-07 & T & Tramas mal formadas o de otra versión & \texttt{serde} estricto con \texttt{deny\_\allowbreak{}unknown\_\allowbreak{}fields} (\texttt{PROTOCOL\_\allowbreak{}VERSION} = 1) y rechazo de cualquier versión distinta (\texttt{PROTOCOL\_\allowbreak{}MISMATCH}, PROC-05) & -- & Cumple \\
+T-08 & T, E & Cierre del servicio sin la intención del usuario & \emph{Salir} desde la bandeja exige confirmación con \emph{nonce} de un solo uso y vencimiento (\texttt{test\_\allowbreak{}quit\_\allowbreak{}unsolicited\_\allowbreak{}confirm\_\allowbreak{}is\_\allowbreak{}not\_\allowbreak{}allowed}, \texttt{test\_\allowbreak{}quit\_\allowbreak{}request\_\allowbreak{}expires}) & -- & Cumple \\
+\multicolumn{6}{l}{\textbf{Almacenamiento local}} \\
+T-09 & I & Lectura de tokens o llaves desde disco & No hay secretos en \texttt{config.json} (\texttt{test\_\allowbreak{}credentials\_\allowbreak{}never\_\allowbreak{}written\_\allowbreak{}to\_\allowbreak{}config\_\allowbreak{}json}, \texttt{test\_\allowbreak{}config\_\allowbreak{}serialization\_\allowbreak{}roundtrip\_\allowbreak{}never\_\allowbreak{}writes\_\allowbreak{}credentials}); no existe respaldo en texto plano si falla el llavero & Un proceso del mismo usuario con el llavero desbloqueado puede leer los secretos & Cumple (riesgo aceptado) \\
+T-10 & T, I & Lectura o alteración de \texttt{offline.db} & La cola de telemetría contiene solo sobres cifrados; el diario de marcas está en claro por diseño (SEC-21) y se envía antes de depender de él & No hay permisos de archivo explícitos; un usuario con acceso al disco puede leer las marcas del trabajador o alterar la hora del equipo de una marca pendiente (queda marcada como \texttt{offline}) & Parcial (B-05) \\
+T-11 & T & Manipulación del reloj del equipo para falsear la hora de una marca & La hora oficial de una marca en línea es la del servidor; una marca sin conexión queda señalada con \texttt{offline: true}; el cliente calcula y expone el desfase con el servidor (ATT-10) & Una marca sin conexión toma la hora del equipo & Parcial \\
+T-12 & D & Llenado del disco o de la cola & Límites: 5 MiB por carga, 100 MiB de cola, retención de 7 días, cuarentena a los 10 reintentos (\texttt{test\_\allowbreak{}payload\_\allowbreak{}size\_\allowbreak{}limit\_\allowbreak{}and\_\allowbreak{}quarantine}, \texttt{test\_\allowbreak{}retention\_\allowbreak{}policy\_\allowbreak{}purges\_\allowbreak{}old\_\allowbreak{}records}) & -- & Cumple \\
+\multicolumn{6}{l}{\textbf{Sesiones y tokens}} \\
+T-13 & S & Reutilización de un token de renovación robado & Renovación de vuelo único (\texttt{test\_\allowbreak{}session\_\allowbreak{}concurrent\_\allowbreak{}refresh\_\allowbreak{}single\_\allowbreak{}flight}, \texttt{test\_\allowbreak{}client\_\allowbreak{}concurrent\_\allowbreak{}401\_\allowbreak{}refreshes\_\allowbreak{}once}); rotación y revocación de la familia ante reutilización (servidor) & Un token robado sirve hasta que su dueño renueve; entonces ambos se revocan & Cumple \\
+T-14 & S, E & Uso de un dispositivo revocado & \texttt{DEVICE\_\allowbreak{}REVOKED} cierra la sesión sin intentar renovar (\texttt{test\_\allowbreak{}client\_\allowbreak{}device\_\allowbreak{}revoked\_\allowbreak{}expires\_\allowbreak{}session\_\allowbreak{}without\_\allowbreak{}refresh}); en el trabajador una renovación con 401 borra credenciales y cola (\texttt{test\_\allowbreak{}session\_\allowbreak{}refresh\_\allowbreak{}401\_\allowbreak{}means\_\allowbreak{}revoked}, \texttt{test\_\allowbreak{}revoked\_\allowbreak{}401\_\allowbreak{}wipes\_\allowbreak{}credentials\_\allowbreak{}and\_\allowbreak{}queue}) & -- & Cumple \\
+T-15 & E & Sesión del administrador desatendida & Auto-bloqueo purga datos descifrados y descarta el token de acceso (SEC-11); desbloqueo con contraseña con cierre de sesión tras 5 fallos; el botón de biometría se eliminó (\texttt{test\_\allowbreak{}invoke\_\allowbreak{}handler\_\allowbreak{}no\_\allowbreak{}longer\_\allowbreak{}exposes\_\allowbreak{}biometric}) & El temporizador vive en la interfaz web y ofrece 5, 10, 15 o 30 minutos (la regla pide 1 a 60) & Parcial (B-07) \\
+T-16 & S & Interceptación del código de Google & Navegador del sistema, redirección a \texttt{127.0.0.1} con puerto aleatorio, PKCE S256, \texttt{state} y \texttt{nonce} verificados, una sola redirección, 180 s (\texttt{test\_\allowbreak{}google\_\allowbreak{}pkce\_\allowbreak{}matches\_\allowbreak{}rfc7636\_\allowbreak{}vector}, \texttt{test\_\allowbreak{}google\_\allowbreak{}wait\_\allowbreak{}for\_\allowbreak{}redirect\_\allowbreak{}rejects\_\allowbreak{}state\_\allowbreak{}mismatch\_\allowbreak{}and\_\allowbreak{}times\_\allowbreak{}out}, \texttt{test\_\allowbreak{}google\_\allowbreak{}nonce\_\allowbreak{}mismatch\_\allowbreak{}rejected}); la respuesta HTTP local lleva CSP y \texttt{Cache-Control: no-store} & El secreto de cliente de aplicación de escritorio no es confidencial por diseño de Google & Cumple \\
+\multicolumn{6}{l}{\textbf{Enrolamiento y llaves}} \\
+T-17 & S, T & Un servidor comprometido entrega su propia llave pública al trabajador & Compromiso SHA-256 calculado por el administrador con su llave local y verificado por el agente con el QR o con el código de seguridad de 12 dígitos; si no coincide, se aborta y se borra (SEC-07; \texttt{test\_\allowbreak{}enrollment\_\allowbreak{}commitment\_\allowbreak{}fixed\_\allowbreak{}vector}, \texttt{test\_\allowbreak{}enrollment\_\allowbreak{}fingerprint\_\allowbreak{}mismatch\_\allowbreak{}is\_\allowbreak{}tampered}) & En la ruta manual el trabajador debe comparar el código con el que ve el administrador & Cumple \\
+T-18 & S, T & El servidor cambia la llave después del enrolamiento & El agente solo cifra a la llave fijada; una huella distinta en \texttt{GET /\allowbreak{}workers/\allowbreak{}me} detiene el envío (\texttt{test\_\allowbreak{}engine\_\allowbreak{}sync\_\allowbreak{}key\_\allowbreak{}mismatch\_\allowbreak{}halts}) & -- & Cumple \\
+T-19 & S & Robo del código de enrolamiento & Un solo uso, 1 a 72 h, el servidor guarda solo el hash y bloquea tras 3 fallos por IP en 15 min (servidor, \texttt{api-contract.md}) & Gana quien lo use primero & Servidor \\
+T-20 & I & Robo del archivo \texttt{.tkb} & Argon2id (64 MiB, 3 pasadas, 4 carriles) más AES-256-GCM con AAD \texttt{telemetry-key-backup-v2}; contraseña maestra de 12 o más puntos de código normalizada en NFC; archivo 0600 que no sobrescribe (\texttt{test\_\allowbreak{}backup\_\allowbreak{}v2\_\allowbreak{}wrong\_\allowbreak{}password\_\allowbreak{}rejected}, \texttt{test\_\allowbreak{}backup\_\allowbreak{}file\_\allowbreak{}written\_\allowbreak{}without\_\allowbreak{}overwrite}) & Contraseña maestra débil & Cumple \\
+T-21 & D & Archivo o servidor malicioso fuerza memoria o CPU excesivas & Los parámetros de Argon2 se validan antes de derivar (m de 32.768 a 1.048.576 KiB, t de 2 a 20, p de 1 a 16); tope de 64 KiB al archivo; PBKDF2 heredado limitado a 10.000.000 iteraciones (\texttt{test\_\allowbreak{}backup\_\allowbreak{}v2\_\allowbreak{}insecure\_\allowbreak{}params\_\allowbreak{}rejected\_\allowbreak{}before\_\allowbreak{}derivation}) & -- & Cumple \\
+T-22 & T & Restaurar una llave distinta de la registrada & La huella de la llave restaurada debe coincidir con la registrada; el llavero se revierte si la llamada al servidor falla (SEC-13; \texttt{test\_\allowbreak{}vault\_\allowbreak{}import\_\allowbreak{}rejects\_\allowbreak{}foreign\_\allowbreak{}key}, \texttt{test\_\allowbreak{}vault\_\allowbreak{}create\_\allowbreak{}initial\_\allowbreak{}key\_\allowbreak{}rolls\_\allowbreak{}back\_\allowbreak{}on\_\allowbreak{}server\_\allowbreak{}error}) & -- & Cumple \\
+T-23 & D, E & Rotación accidental o maliciosa de la llave & Doble confirmación en Rust; la rotación revoca a todos los trabajadores y descarta la bóveda del servidor; se recupera la llave anterior si falla (\texttt{test\_\allowbreak{}vault\_\allowbreak{}generate\_\allowbreak{}new\_\allowbreak{}key\_\allowbreak{}rotates\_\allowbreak{}and\_\allowbreak{}rolls\_\allowbreak{}back\_\allowbreak{}on\_\allowbreak{}server\_\allowbreak{}error}) & Acción destructiva por diseño & Cumple \\
+\multicolumn{6}{l}{\textbf{Datos en tránsito y en el servidor}} \\
+T-24 & T, I & Intermediario en la red & TLS con \texttt{reqwest} y \texttt{rustls}; URL fija en la compilación; \texttt{release} exige \texttt{https:/\allowbreak{}/\allowbreak{}} (\texttt{build.rs}; puerta \texttt{pre-check}) & No hay fijación de certificado & Cumple \\
+T-25 & T & El servidor mueve sobres entre trabajadores o categorías & El agente incluye \texttt{worker\_\allowbreak{}id} y \texttt{category} dentro del texto cifrado (\texttt{PlaintextBatch}) pero el administrador \textbf{no los compara} con los metadatos del registro al descifrar (\texttt{adm/\allowbreak{}commands/\allowbreak{}telemetry.rs} devuelve el JSON sin esa verificación) & Un servidor malicioso puede reubicar sobres sin que el administrador lo detecte & Brecha (B-01) \\
+T-26 & S, T & El servidor fabrica telemetría falsa & El sobre es de tipo \emph{cifrado a llave pública}: cualquiera que conozca la llave pública del administrador (que el servidor guarda) puede fabricar un sobre válido; no hay firma del remitente & La telemetría es indicativa, no prueba frente a un servidor malicioso & Brecha de diseño (B-04) \\
+T-27 & T, R & Alteración o borrado de marcas por el servidor o el empleador & Marcas de solo agregar con hash encadenado; el agente recalcula el hash de cada marca confirmada y conserva como evidencia las que no coinciden (\texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}hash\_\allowbreak{}mismatch\_\allowbreak{}is\_\allowbreak{}kept\_\allowbreak{}as\_\allowbreak{}evidence}); correcciones como registros nuevos con el original visible & Un servidor que recalcule toda la cadena solo se detecta contrastando con comprobantes ya entregados; no hay firma digital ni sello de un tercero & Parcial (B-13) \\
+T-28 & R & El trabajador niega haber marcado, o alguien marcó por él & Marca solo con botón y PIN personal en el equipo vinculado; comprobante por correo con hash; el PIN no se comparte & Un PIN compartido es indistinguible; la identificación no usa biometría por diseño (R38 art. 7 g) & Cumple (riesgo aceptado) \\
+T-29 & D & Servidor inaccesible o suscripción suspendida & Las marcas se guardan antes de enviarse y se transmiten al volver la red; marcar no depende de la suscripción (ATT-02, BILL-04) (\texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}never\_\allowbreak{}depends\_\allowbreak{}on\_\allowbreak{}run\_\allowbreak{}mode}) & -- & Cumple \\
+T-30 & D & Intentos repetidos de PIN & Retardo creciente de 2 a 60 s sin bloqueo permanente (\texttt{test\_\allowbreak{}attendance\_\allowbreak{}wrong\_\allowbreak{}pin\_\allowbreak{}growing\_\allowbreak{}delay\_\allowbreak{}never\_\allowbreak{}locks}); el verificador usa Argon2id & El contador se reinicia al reiniciar el servicio; la adivinación en línea contra el servicio exige acceso a la sesión del usuario & Parcial (B-06) \\
+\multicolumn{6}{l}{\textbf{Cadena de suministro y distribución}} \\
+T-31 & T & Dependencia vulnerable o comprometida & Archivos \texttt{Cargo.lock} y \texttt{package-lock.json} versionados; \texttt{npm ci} en CI; sin \texttt{unsafe} propio en criptografía & No hay análisis automático de avisos de seguridad ni política de licencias & Brecha (B-02) \\
+T-32 & T, E & Acción de CI alterada o exfiltración de secretos de firma & Permisos de lectura por defecto; escritura solo en el trabajo de publicación, que genera un \emph{borrador} & Acciones fijadas por etiqueta (\texttt{@v4}, \texttt{@v2}, \texttt{@stable}); los secretos de firma están en el entorno del paso de compilación, que ejecuta scripts de todas las dependencias & Parcial (B-09) \\
+T-33 & T & Binario del agente alterado en el equipo & Firma de código condicionada a la presencia de secretos de Apple y Windows en CI; \texttt{SHA256SUMS.txt} publicado & La suma de verificación comprueba integridad, no autenticidad; si faltan los secretos se generan instaladores sin firma & Parcial \\
+\multicolumn{6}{l}{\textbf{Privacidad como propiedad de seguridad}} \\
+T-34 & I & Uso del agente como vigilancia oculta & Sin icono de bandeja no se inician los colectores y se rechaza \texttt{--headless} (PROC-02); solo se recolecta en \texttt{RunMode::Collecting} y las categorías aceptadas en el equipo (DP-06, DP-07); cada captura de pantalla se notifica antes de subirse (DP-05) & Un administrador local del equipo puede reemplazar el binario & Cumple \\
+T-35 & I & Fuga por registros & Los registros no incluyen cargas, tokens, códigos, llaves, contraseñas, títulos de ventana ni FQDN a nivel \texttt{info} o superior (\texttt{security-model.md} §7); \texttt{test\_\allowbreak{}attendance\_\allowbreak{}pin\_\allowbreak{}never\_\allowbreak{}logged}; \texttt{test\_\allowbreak{}auth\_\allowbreak{}response\_\allowbreak{}debug\_\allowbreak{}hides\_\allowbreak{}tokens} & Se filtraron 175 líneas con macros de registro por términos sensibles sin hallazgos; no hay una prueba automática general & Cumple \\
+\end{longtable}
+}
+
+%% ====================================================================
+\section{Controles implementados}
+
+\subsection{Criptografía}\label{sec:cripto}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{p{3.2cm} p{4.4cm} X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Uso} & \textbf{Algoritmo y parámetros} & \textbf{Implementación y prueba} \\
+\midrule
+Sobre de telemetría & X25519 efímero por sobre y por categoría; secreto compartido a través de HKDF-SHA256 (sal \texttt{telemetry-v1}, info \texttt{aes256gcm}); AES-256-GCM con nonce de 12 bytes aleatorio; carga \texttt{nonce || tag || texto}, mínimo 28 bytes & \texttt{crypto/\allowbreak{}asymmetric.rs}, \texttt{kdf.rs}, \texttt{symmetric.rs}; \texttt{test\_\allowbreak{}roundtrip\_\allowbreak{}encryption\_\allowbreak{}decryption}, \texttt{test\_\allowbreak{}tampered\_\allowbreak{}ciphertext\_\allowbreak{}fails}, \texttt{test\_\allowbreak{}tampered\_\allowbreak{}tag\_\allowbreak{}fails}, \texttt{test\_\allowbreak{}payload\_\allowbreak{}too\_\allowbreak{}short}. \\
+Respaldo de llave (\texttt{.tkb} v2 y bóveda) & Argon2id v19 con m = 65.536 KiB, t = 3, p = 4 y sal de 16 bytes; AES-256-GCM con AAD \texttt{telemetry-key-backup-v2}; blob de 60 bytes & \texttt{crypto/\allowbreak{}backup\_\allowbreak{}v2.rs}; 15 pruebas, entre ellas \texttt{test\_\allowbreak{}backup\_\allowbreak{}v2\_\allowbreak{}fixed\_\allowbreak{}vector\_\allowbreak{}matches\_\allowbreak{}reference} y \texttt{test\_\allowbreak{}backup\_\allowbreak{}v2\_\allowbreak{}aad\_\allowbreak{}separates\_\allowbreak{}from\_\allowbreak{}telemetry\_\allowbreak{}envelopes}. \\
+Respaldo heredado (\texttt{.vault} v1) & PBKDF2-HMAC-SHA256, 100.000 iteraciones por defecto; solo importación & \texttt{crypto/\allowbreak{}backup.rs}; \texttt{test\_\allowbreak{}backup\_\allowbreak{}v2\_\allowbreak{}import\_\allowbreak{}legacy\_\allowbreak{}v1\_\allowbreak{}fixture}. \\
+Verificador del PIN & Argon2id v19, m = 19.456 KiB, t = 2, p = 1, sal de 16 bytes, hash de 32 bytes; comparación en tiempo constante (\texttt{subtle}); parámetros fuera de rango se rechazan sin derivar & \texttt{crypto/\allowbreak{}pin.rs}; \texttt{test\_\allowbreak{}pin\_\allowbreak{}verifier\_\allowbreak{}roundtrip}, \texttt{test\_\allowbreak{}pin\_\allowbreak{}verifier\_\allowbreak{}rejects\_\allowbreak{}out\_\allowbreak{}of\_\allowbreak{}range\_\allowbreak{}params}. \\
+Hash de marca & SHA-256 sobre \texttt{telemetry-mark-v1\textbackslash 0} más JSON canónico de 13 campos; \texttt{prev\_\allowbreak{}hash} inicial de 64 ceros; verificación en tiempo constante & \texttt{crypto/\allowbreak{}attendance.rs}; \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}hash\_\allowbreak{}matches\_\allowbreak{}vector}, \texttt{test\_\allowbreak{}attendance\_\allowbreak{}field\_\allowbreak{}order\_\allowbreak{}is\_\allowbreak{}canonical}, \texttt{test\_\allowbreak{}attendance\_\allowbreak{}chain\_\allowbreak{}prev\_\allowbreak{}hash}. \\
+Compromiso de enrolamiento & SHA-256 sobre \texttt{telemetry-enroll-v1\textbackslash 0} más manifiesto JSON canónico; código de seguridad de 12 dígitos; huella = SHA-256 de la llave pública de 32 bytes & \texttt{crypto/\allowbreak{}enrollment.rs}; \texttt{test\_\allowbreak{}enrollment\_\allowbreak{}commitment\_\allowbreak{}fixed\_\allowbreak{}vector}. \\
+Hash de documentos legales & SHA-256 del texto exacto en UTF-8 & \texttt{crypto/\allowbreak{}legal.rs}; pruebas de versión y marcadores. \\
+\bottomrule
+\end{tabularx}
+\caption{Algoritmos criptográficos y sus parámetros, tal como están en el código.}
+\label{tab:cripto}
+\end{table}
+
+\begin{itemize}
+  \item El PIN usa los parámetros mínimos más livianos que el respaldo de llave porque se digita varias veces al día y el verificador vive en el llavero. Coinciden con una de las configuraciones
+    mínimas de Argon2id que publica OWASP (\emph{verificar} contra la hoja de referencia vigente).
+  \item Los secretos (llave privada, secreto compartido, DEK, KEK, contraseñas) se mantienen en \texttt{Zeroizing<...>} (SEC-03). \texttt{aes-gcm},
+    \texttt{x25519-dalek}, \texttt{hkdf} y \texttt{argon2} solo se importan en \texttt{telemetry-crypto-core}. Las únicas llamadas directas a SHA-256 fuera
+    del crate son el identificador del equipo (\texttt{agent/\allowbreak{}device.rs}) y el desafío PKCE (\texttt{adm/\allowbreak{}google\_\allowbreak{}oauth.rs}), que no son primitivas de protocolo propio.
+  \item La política de PIN (SEC-20) exige 6 a 8 dígitos, no todos iguales, no una secuencia ascendente o descendente y distinto del cuerpo del RUN del trabajador;
+    se valida en Rust (\texttt{crypto/\allowbreak{}pin.rs}, \texttt{test\_\allowbreak{}pin\_\allowbreak{}policy\_\allowbreak{}rejects\_\allowbreak{}runs\_\allowbreak{}and\_\allowbreak{}repeats}).
+\end{itemize}
+
+\subsection{Enrolamiento con llave fijada}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{secuencia-enrolamiento-trabajador.png}
+  \caption{Secuencia de enrolamiento e integridad del paquete.}
+  \label{fig:enrolamiento_seg}
+\end{figure}
+El administrador arma el manifiesto con la respuesta del servidor y con su propia llave pública derivada localmente, recalcula el compromiso y el
+código de seguridad, los compara con los del servidor y decodifica el QR; cualquier diferencia produce \texttt{ENROLLMENT\_\allowbreak{}PACKAGE\_\allowbreak{}MISMATCH} y no se muestra
+nada. El agente repite el cálculo: por QR el compromiso debe ser idéntico, por la ruta manual el trabajador confirma el código de seguridad, y si no coincide
+se aborta y se borra lo recibido. Después solo cifra a la llave fijada y la comparación de la huella con \texttt{GET /\allowbreak{}workers/\allowbreak{}me} detiene el envío si cambia.
+Las nuevas versiones del consentimiento llegan del servidor sin firma (brecha conocida del documento \texttt{security-model.md} §3.3): el trabajador debe aceptarlas en
+pantalla, pero su origen no está autenticado.
+
+\subsection{Sesiones, dispositivos y acceso}
+\begin{itemize}
+  \item \textbf{Tokens (SEC-05).} Administrador: acceso solo en la memoria de Rust, renovación en el llavero. Trabajador: acceso y renovación en el llavero (cuenta \texttt{TelemetryWorker}).
+    Ninguno llega a la ventana, a \texttt{localStorage} ni a archivos. Una búsqueda de \texttt{localStorage} y \texttt{sessionStorage} en las dos interfaces solo encontró el valor de
+    minutos del auto-bloqueo en \texttt{admui/\allowbreak{}hooks/\allowbreak{}useAutoLock.ts}.
+  \item \textbf{Renovación de vuelo único (SEC-14).} Un cerrojo en memoria serializa la renovación; la tarea que espera reutiliza el token que otra obtuvo; una renovación
+    fallida no se reintenta con el mismo token.
+  \item \textbf{Dispositivos del administrador.} Cada inicio de sesión envía el descriptor del equipo; revocar un dispositivo desde otra sesión hace fallar sus tokens al instante.
+  \item \textbf{Bloqueo de pantalla.} Al bloquear se descartan el token de acceso y los datos descifrados (\texttt{lock\_\allowbreak{}and\_\allowbreak{}flush}); el desbloqueo exige la contraseña y se cierra la sesión
+    tras 5 intentos fallidos (\texttt{adm/\allowbreak{}client.rs}).
+  \item \textbf{Apertura de enlaces (SEC-17).} Solo URL absolutas \texttt{https:/\allowbreak{}/\allowbreak{}}, sin credenciales, de hasta 2.048 caracteres y sin espacios (\texttt{validate\_\allowbreak{}external\_\allowbreak{}url}); la URL
+    del portal de pago proviene del servidor y no de la ventana. La regla admite \texttt{http:/\allowbreak{}/\allowbreak{}localhost} en depuración; el código es más estricto y la rechaza siempre.
+\end{itemize}
+
+\subsection{Canal local servicio-ventana (SEC-18)}
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{p{4.2cm} X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Control} & \textbf{Valor en el código (\texttt{ipc/\allowbreak{}transport.rs}, \texttt{ipc/\allowbreak{}framing.rs}, \texttt{agent/\allowbreak{}ipc\_\allowbreak{}server.rs})} \\
+\midrule
+Directorio de ejecución & Modo 0700; rechaza enlaces simbólicos y directorios de otro dueño; corrige permisos. \\
+Socket y token & Socket 0600; \texttt{ipc.token} 0600, aleatorio de 32 bytes, se elimina al cerrar el servicio; el archivo no puede ser enlace simbólico. \\
+Autenticación & Mensaje \texttt{Hello} con versión de protocolo y token como primera trama, dentro de 5 s; versión distinta recibe \texttt{PROTOCOL\_\allowbreak{}MISMATCH}; el token se compara en tiempo constante. \\
+Límites & Tramas de hasta 1 MiB (\texttt{MAX\_\allowbreak{}FRAME\_\allowbreak{}SIZE}); 16 conexiones simultáneas; \texttt{BUSY} para el resto. \\
+Esquema & JSON estricto con campos desconocidos prohibidos; versión de protocolo 1 (\texttt{PROTOCOL\_\allowbreak{}VERSION}). \\
+Cierre del servicio & \emph{Nonce} de un solo uso con vencimiento, generado desde la bandeja y confirmado por la ventana. \\
+Sin red & No hay escucha TCP; en Windows se usa una tubería con nombre cuyo nombre incorpora el usuario saneado. \\
+\bottomrule
+\end{tabularx}
+\caption{Controles del canal local.}
+\label{tab:ipc}
+\end{table}
+
+\subsection{Ventanas web y permisos de Tauri (SEC-06, PROC-03)}
+\begin{itemize}
+  \item CSP de producción del trabajador: \texttt{default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'}. La del administrador es la misma con
+    \texttt{img-src 'self' data: blob: https:}. Solo la CSP de desarrollo del administrador (\texttt{devCsp}) permite \texttt{unsafe-eval}.
+  \item Ninguna CSP agrega \texttt{connect-src} hacia el origen de la API, de modo que \texttt{default-src 'self'} impide que la ventana llame a la API (SEC-06).
+  \item La ventana del trabajador solo puede escuchar y dejar de escuchar eventos (\texttt{core:event:allow-listen}, \texttt{core:event:allow-unlisten}).
+  \item El modo de demostración (\texttt{VITE\_\allowbreak{}DEMO\_\allowbreak{}MODE}) solo se activa si la variable vale \texttt{true} en la compilación; no existe una puerta que
+    haga fallar una compilación de producción si está activa. \texttt{release.yml} no la define.
+\end{itemize}
+
+\subsection{Almacenamiento local}
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{p{4.1cm} p{3.8cm} X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Archivo} & \textbf{Contenido} & \textbf{Protección actual} \\
+\midrule
+\texttt{<config\_\allowbreak{}dir>/\allowbreak{}telemetry-worker/\allowbreak{}config.json} & Identificador del equipo, intervalo de envío, selección de consentimiento & Sin secretos (los campos sensibles solo se leen, nunca se escriben). Sin permisos explícitos. \\
+\texttt{<config\_\allowbreak{}dir>/\allowbreak{}telemetry-worker/\allowbreak{}offline.db} & Tabla \texttt{offline\_\allowbreak{}queue} (sobres cifrados) y tabla \texttt{marks} (marcas en claro) & SQLite en modo WAL; sin cifrado; sin permisos explícitos (hereda la máscara de creación del usuario). \\
+\texttt{<runtime\_\allowbreak{}dir>/\allowbreak{}telemetry-worker/\allowbreak{}ipc.token} & Token de sesión del IPC & 0600 en directorio 0700. \\
+\texttt{telemetry\_\allowbreak{}key\_\allowbreak{}<org>\_\allowbreak{}<fecha>.tkb} & Llave del administrador cifrada & 0600; no sobrescribe un archivo existente. \\
+Reportes exportados & Informes R38 descargados & 0600 al escribir (\texttt{adm/\allowbreak{}commands/\allowbreak{}reports.rs}). \\
+\bottomrule
+\end{tabularx}
+\caption{Archivos locales y su protección.}
+\label{tab:archivos}
+\end{table}
+
+\subsection{Integridad del código y reglas de calidad}
+\begin{itemize}
+  \item El perfil \texttt{release} usa \texttt{panic = "abort"}, \texttt{lto = "fat"}, \texttt{codegen-units = 1} y \texttt{strip = true} (\texttt{Cargo.toml}).
+  \item \texttt{AGENTS.md} prohíbe \texttt{unwrap}, \texttt{expect} y \texttt{panic!} fuera de pruebas. CI ejecuta \texttt{cargo clippy --workspace --all-targets -- -D warnings}, que \textbf{no}
+    activa por sí solo \texttt{clippy::unwrap\_\allowbreak{}used} ni \texttt{clippy::expect\_\allowbreak{}used}; el 2026-12-01 se ejecutó \texttt{cargo clippy --workspace -- -D clippy::unwrap\_used -D clippy::expect\_used} (sin \texttt{--all-targets}, es decir, sin pruebas) y terminó sin
+    errores, de modo que hoy no hay \texttt{unwrap} ni \texttt{expect} en código de producción. La comprobación no forma parte de CI.
+  \item Existen cuatro bloques \texttt{unsafe} en el servicio, todos de FFI con el sistema operativo: \texttt{pthread\_\allowbreak{}main\_\allowbreak{}np} en \texttt{ui/\allowbreak{}tray.rs}, y
+    \texttt{CGEventSourceSecondsSinceLastEventType}, \texttt{GetLastInputInfo} y \texttt{GetTickCount} en \texttt{core/\allowbreak{}collectors/\allowbreak{}idle\_\allowbreak{}time.rs}. No hay \texttt{unsafe} en
+    \texttt{telemetry-crypto-core}, \texttt{agent-ipc} ni en el administrador. El README afirma lo contrario (B-10).
+\end{itemize}
+
+%% ====================================================================
+\section{Matriz de controles SEC}
+
+La Tabla~\ref{tab:sec} recorre todas las reglas SEC de \texttt{constraints.md}. \emph{Cumple} indica que el código y una prueba respaldan la regla completa.
+
+{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{5.3cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{1.7cm}}
+\caption{Estado de las reglas SEC.}\label{tab:sec}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{Regla} & \textbf{Resumen} & \textbf{Implementación y evidencia} & \textbf{Observación} & \textbf{Estado} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{Regla} & \textbf{Resumen} & \textbf{Implementación y evidencia} & \textbf{Observación} & \textbf{Estado} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+SEC-01 & El servidor nunca recibe telemetría en claro, llave privada, DEK ni secreto compartido & \texttt{agent/\allowbreak{}pipeline/\allowbreak{}flush.rs} arma \texttt{PlaintextBatch} y \texttt{agent/\allowbreak{}io/\allowbreak{}encryption.rs} cifra con el crate común antes de enviar; la bóveda envía solo el blob, los parámetros y la huella (\texttt{test\_\allowbreak{}vault\_\allowbreak{}setup\_\allowbreak{}server\_\allowbreak{}backup\_\allowbreak{}sends\_\allowbreak{}only\_\allowbreak{}blob\_\allowbreak{}params\_\allowbreak{}and\_\allowbreak{}fingerprint}) & -- & Cumple \\
+SEC-02 & Toda la criptografía en el crate común & Búsqueda de \texttt{aes\_\allowbreak{}gcm}, \texttt{x25519\_\allowbreak{}dalek}, \texttt{hkdf::} y \texttt{argon2::} fuera de \texttt{telemetry-crypto-core}: sin resultados & SHA-256 directo en dos usos no protocolarios & Cumple \\
+SEC-03 & Secretos en \texttt{Zeroizing}, sin registro ni serialización en claro & Tipos \texttt{Zeroizing} en respaldo, PIN, tokens del administrador; \texttt{test\_\allowbreak{}auth\_\allowbreak{}response\_\allowbreak{}debug\_\allowbreak{}hides\_\allowbreak{}tokens} & En JavaScript el PIN no se puede borrar (B-12) & Cumple \\
+SEC-04 & \texttt{K\_\allowbreak{}admin\_\allowbreak{}priv} solo en el llavero o en respaldo cifrado & \texttt{adm/\allowbreak{}keystore.rs} (servicio \texttt{TelemetryAdminVault}); no hay otra ruta de persistencia & -- & Cumple \\
+SEC-05 & Tokens fuera de la ventana, de \texttt{localStorage}, de registros y de \texttt{config.json} & Pruebas de \texttt{config.json}; búsqueda de \texttt{localStorage} & -- & Cumple \\
+SEC-06 & La ventana no habla con la API; CSP sin \texttt{connect-src} hacia la API & CSP en \texttt{tauri.conf.json}; \texttt{admin-client/\allowbreak{}test/\allowbreak{}csp.test.mjs}; capacidades del trabajador limitadas a eventos & No hay prueba de CSP en el trabajador & Cumple \\
+SEC-07 & Verificar el compromiso o el código de seguridad antes de guardar la llave & \texttt{agent/\allowbreak{}enrollment.rs}; \texttt{test\_\allowbreak{}enrollment\_\allowbreak{}commitment\_\allowbreak{}fixed\_\allowbreak{}vector} & -- & Cumple \\
+SEC-08 & Cifrar solo a la llave fijada; huella distinta detiene el envío & \texttt{test\_\allowbreak{}engine\_\allowbreak{}sync\_\allowbreak{}key\_\allowbreak{}mismatch\_\allowbreak{}halts}, \texttt{test\_\allowbreak{}enrollment\_\allowbreak{}fingerprint\_\allowbreak{}mismatch\_\allowbreak{}is\_\allowbreak{}tampered} & -- & Cumple \\
+SEC-09 & El administrador verifica el \texttt{worker\_\allowbreak{}id} y la categoría internos contra el registro & \texttt{PlaintextBatch} los lleva dentro del texto cifrado; \texttt{adm/\allowbreak{}commands/\allowbreak{}telemetry.rs} descifra y devuelve el JSON sin compararlos & Ni el código de Rust ni la interfaz comparan; las pruebas solo cubren el descifrado & \textbf{Brecha} (B-01) \\
+SEC-10 & \texttt{release} solo con \texttt{https:/\allowbreak{}/\allowbreak{}} & Ambos \texttt{build.rs} abortan; \texttt{release.yml} valida la variable antes de compilar & -- & Cumple \\
+SEC-11 & Auto-bloqueo configurable de 1 a 60 min que borra datos descifrados y token & \texttt{lock\_\allowbreak{}and\_\allowbreak{}flush} (\texttt{adm/\allowbreak{}client.rs}); \texttt{admin-client/\allowbreak{}test/\allowbreak{}auto-lock.test.mjs} & Temporizador en la interfaz; opciones de 5, 10, 15 y 30 min; la variable \texttt{ADMIN\_\allowbreak{}AUTO\_\allowbreak{}LOCK\_\allowbreak{}MINUTES} de \texttt{.env.example} no la lee ningún código (B-07) & Parcial \\
+SEC-12 & La contraseña maestra no sale de la máquina; Argon2id solo en el cliente & \texttt{crypto/\allowbreak{}backup\_\allowbreak{}v2.rs}; \texttt{adm/\allowbreak{}commands/\allowbreak{}vault.rs} & -- & Cumple \\
+SEC-13 & Solo se guarda una llave restaurada si su huella es la registrada & \texttt{test\_\allowbreak{}vault\_\allowbreak{}import\_\allowbreak{}rejects\_\allowbreak{}foreign\_\allowbreak{}key}, \texttt{test\_\allowbreak{}vault\_\allowbreak{}recover\_\allowbreak{}from\_\allowbreak{}server\_\allowbreak{}restores\_\allowbreak{}key} & -- & Cumple \\
+SEC-14 & Renovación de vuelo único; \texttt{DEVICE\_\allowbreak{}REVOKED} no renueva & Pruebas citadas en T-13 y T-14 & -- & Cumple \\
+SEC-15 & Nueva llave solo con dos confirmaciones validadas en Rust & \texttt{test\_\allowbreak{}vault\_\allowbreak{}generate\_\allowbreak{}new\_\allowbreak{}key\_\allowbreak{}requires\_\allowbreak{}double\_\allowbreak{}confirmation} & -- & Cumple \\
+SEC-16 & Google en escritorio con PKCE, \texttt{state}, \texttt{nonce} y redirección a 127.0.0.1 & \texttt{adm/\allowbreak{}google\_\allowbreak{}oauth.rs}; 11 pruebas & -- & Cumple \\
+SEC-17 & URL externas validadas, del servidor, nunca de la ventana & \texttt{validate\_\allowbreak{}external\_\allowbreak{}url}; \texttt{test\_\allowbreak{}validate\_\allowbreak{}external\_\allowbreak{}url\_\allowbreak{}rules} & -- & Cumple \\
+SEC-18 & IPC local con permisos y token de sesión; sin TCP & Ver Tabla~\ref{tab:ipc} & Windows sin ACL propia (B-08) & Cumple (Unix); Parcial (Windows) \\
+SEC-19 & El PIN nunca se guarda ni se envía en claro; retardo creciente sin bloqueo permanente & \texttt{crypto/\allowbreak{}pin.rs}; \texttt{agent/\allowbreak{}attendance/\allowbreak{}pin\_\allowbreak{}guard.rs}; \texttt{test\_\allowbreak{}pin\_\allowbreak{}guard\_\allowbreak{}never\_\allowbreak{}locks\_\allowbreak{}permanently\_\allowbreak{}and\_\allowbreak{}resets\_\allowbreak{}on\_\allowbreak{}success} & Contador solo en memoria (B-06) & Cumple, con observación \\
+SEC-20 & Política del PIN validada en Rust & \texttt{test\_\allowbreak{}pin\_\allowbreak{}policy\_\allowbreak{}rejects\_\allowbreak{}runs\_\allowbreak{}and\_\allowbreak{}repeats}, \texttt{test\_\allowbreak{}pin\_\allowbreak{}policy\_\allowbreak{}rejects\_\allowbreak{}run\_\allowbreak{}digits} & -- & Cumple \\
+SEC-21 & Los datos de asistencia son legibles por el servidor y no contienen telemetría ni secretos & \texttt{crypto/\allowbreak{}attendance.rs}; el diario local no cruza datos con la cola de telemetría & -- & Cumple \\
+\end{longtable}
+}
+
+\subsection{Reglas de proceso y de privacidad que aportan a la seguridad}
+\begin{itemize}
+  \item \textbf{PROC-01 a PROC-05.} Dos procesos; cerrar la ventana no detiene el servicio; un solo servicio por usuario; versión de protocolo con rechazo de cualquier versión distinta. Prueba:
+    \texttt{test\_\allowbreak{}ipc\_\allowbreak{}handshake\_\allowbreak{}timeout} y las pruebas de integración de \texttt{agent-ipc}.
+  \item \textbf{DP-05 a DP-07, DP-09.} Capturas notificadas, sin recolección fuera del modo \texttt{Collecting}, solo categorías aceptadas en el equipo y purga al retirar el consentimiento:
+    \texttt{test\_\allowbreak{}scheduler\_\allowbreak{}stops\_\allowbreak{}all\_\allowbreak{}collectors\_\allowbreak{}on\_\allowbreak{}pause\_\allowbreak{}withdraw\_\allowbreak{}revoke}, \texttt{test\_\allowbreak{}withdraw\_\allowbreak{}purges\_\allowbreak{}queue\_\allowbreak{}and\_\allowbreak{}buffer\_\allowbreak{}before\_\allowbreak{}patch}.
+  \item \textbf{BILL-01 y BILL-02.} Las aplicaciones no procesan pagos; el bloqueo por suscripción reemplaza la consola y purga datos descifrados (\texttt{test\_\allowbreak{}client\_\allowbreak{}subscription\_\allowbreak{}402\_\allowbreak{}maps\_\allowbreak{}code\_\allowbreak{}details\_\allowbreak{}and\_\allowbreak{}event}).
+\end{itemize}
+
+%% ====================================================================
+\section{Gestión de secretos}
+
+\subsection{Dónde vive cada secreto}
+La Tabla~\ref{tab:secretos} complementa el inventario de activos con el ciclo de vida de cada secreto.
+
+{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}p{2.2cm}}
+\caption{Secretos y ciclo de vida.}\label{tab:secretos}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{Secreto} & \textbf{Generado por} & \textbf{Dónde se guarda} & \textbf{Vida útil} & \textbf{Sale del equipo} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{Secreto} & \textbf{Generado por} & \textbf{Dónde se guarda} & \textbf{Vida útil} & \textbf{Sale del equipo} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Llave privada del administrador & App del administrador en el primer uso & Llavero del SO; respaldos cifrados & Hasta una rotación destructiva & Solo cifrada \\
+Contraseña maestra & El administrador & Nunca & Una operación & No \\
+Llave efímera por sobre & Agente & RAM, borrada tras usar & Un sobre & Solo la mitad pública \\
+Token de acceso del administrador & Servidor & RAM de Rust & 15 minutos & Solo a la API \\
+Token de renovación del administrador & Servidor, atado al dispositivo & Llavero del SO & 7 días, de un solo uso con rotación & Solo a la API \\
+Tokens del trabajador & Servidor & Llavero del SO & 15 minutos y 7 días rotativos & Solo a la API \\
+Verificador del PIN & Servicio, al fijar el PIN & Llavero del SO & Hasta desvincular & No \\
+Token de sesión del IPC & Servicio, al iniciar & Archivo 0600 en directorio 0700 & Una ejecución del servicio & No \\
+Código de enrolamiento & Servidor & Servidor (hash); pantalla del administrador & 1 a 72 h, un solo uso & Canal físico \\
+Datos de Google (código, verificador PKCE, \texttt{state}, \texttt{nonce}, ID token) & Aplicación y Google & RAM, \texttt{Zeroizing} & Un inicio de sesión (máx. 180 s) & ID token solo a la API \\
+\end{longtable}
+}
+
+\subsection{Secretos del repositorio y de CI}
+\begin{itemize}
+  \item \texttt{.env.example} solo contiene valores de ejemplo; \texttt{.gitignore} excluye \texttt{.env}, \texttt{*.env}, \texttt{*.db} y los binarios auxiliares generados.
+  \item \texttt{release.yml} usa estos secretos y variables de GitHub: \texttt{TELEMETRY\_\allowbreak{}API\_\allowbreak{}URL}, \texttt{APPLE\_\allowbreak{}CERTIFICATE}, \texttt{APPLE\_\allowbreak{}CERTIFICATE\_\allowbreak{}PASSWORD}, \texttt{APPLE\_\allowbreak{}SIGNING\_\allowbreak{}IDENTITY},
+    \texttt{APPLE\_\allowbreak{}ID}, \texttt{APPLE\_\allowbreak{}PASSWORD}, \texttt{APPLE\_\allowbreak{}TEAM\_\allowbreak{}ID}, \texttt{WINDOWS\_\allowbreak{}CERTIFICATE}, \texttt{WINDOWS\_\allowbreak{}CERTIFICATE\_\allowbreak{}PASSWORD}, \texttt{TAURI\_\allowbreak{}SIGNING\_\allowbreak{}PRIVATE\_\allowbreak{}KEY},
+    \texttt{TAURI\_\allowbreak{}SIGNING\_\allowbreak{}PRIVATE\_\allowbreak{}KEY\_\allowbreak{}PASSWORD}, \texttt{ADMIN\_\allowbreak{}GOOGLE\_\allowbreak{}CLIENT\_\allowbreak{}ID} y \texttt{ADMIN\_\allowbreak{}GOOGLE\_\allowbreak{}CLIENT\_\allowbreak{}SECRET}. Ningún valor está en el repositorio.
+  \item El identificador y el secreto de cliente de Google se incrustan en el binario del administrador con \texttt{option\_\allowbreak{}env!} (o se leen del entorno). Google no los considera confidenciales para aplicaciones de escritorio.
+  \item Ninguna de las dos aplicaciones tiene configurado un actualizador automático (no hay sección \texttt{updater} en \texttt{tauri.conf.json}); la clave de firma de Tauri se pasa al paso de compilación sin que haya un canal de actualización que la use.
+\end{itemize}
+
+%% ====================================================================
+\section{Registro y auditoría}
+
+\begin{itemize}
+  \item \textbf{Política de registros} (\texttt{security-model.md} §7): nunca cargas, tokens, códigos, llaves, contraseñas, títulos de ventana ni FQDN a nivel \texttt{info} o superior; el PIN, el RUN, el
+    correo personal, la ubicación y los nombres nunca se registran. \texttt{debug} puede incluir conteos y categorías.
+  \item \textbf{Revisión.} Se filtraron las líneas con macros de \texttt{tracing} que no pertenecen a pruebas (175 líneas en el servicio y en el administrador) con términos como PIN, RUN, correo, token,
+    contraseña, código, llave, ubicación, título, FQDN y nombre, y se leyeron las coincidencias. No se encontraron registros de esos valores; los mensajes de PIN solo registran el número de intentos fallidos y los eventos
+    \emph{PIN fijado}, \emph{PIN cambiado} y \emph{código de restablecimiento verificado}.
+  \item \textbf{Auditoría en el servidor.} Según el contrato, cada descarga de respaldo de la bóveda genera \texttt{VAULT\_\allowbreak{}BACKUP\_\allowbreak{}ACCESSED}; las decisiones de consentimiento se guardan como evidencia
+    inmodificable (\texttt{consent\_\allowbreak{}records}); el servidor registra las conexiones de los funcionarios de la Dirección del Trabajo (R38 art. 22.5). Estos controles no se pueden verificar desde este repositorio.
+  \item \textbf{Auditoría en el cliente.} Las aplicaciones no mantienen una bitácora propia de acciones sensibles (cambio de llave, exportación de \texttt{.tkb}, revocación). La trazabilidad depende del servidor.
+  \item \textbf{Diagnóstico.} La ventana del trabajador expone diagnósticos (\texttt{get\_\allowbreak{}diagnostics}) con el estado de los colectores y el desfase de hora con el servidor.
+\end{itemize}
+
+%% ====================================================================
+\section{Respuesta a incidentes}\label{sec:incidentes}
+
+\begin{avisolegal}
+  El repositorio \textbf{no contiene un procedimiento de respuesta a incidentes}. La política de privacidad promete notificar al empleador y, cuando corresponda, a la autoridad
+  y a las personas afectadas. Esta sección inventaría las capacidades de contención que sí existen en el producto y propone un guion mínimo para que el dueño lo formalice.
+  El guion es una propuesta, no un proceso en operación.
+\end{avisolegal}
+
+\subsection{Capacidades de contención que existen hoy}
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{p{4.0cm} X p{3.0cm}}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Situación} & \textbf{Acción disponible en el producto} & \textbf{Ejecuta} \\
+\midrule
+Equipo del administrador perdido o robado & Revocar el dispositivo desde otra sesión (\texttt{DELETE /\allowbreak{}admins/\allowbreak{}me/\allowbreak{}devices/\allowbreak{}\ldots}); los tokens dejan de funcionar al instante (\texttt{DEVICE\_\allowbreak{}REVOKED}). Disponible aun con la suscripción suspendida. & Administrador \\
+Sospecha de que la llave del administrador se filtró & Rotar la llave (doble confirmación): se revocan todos los trabajadores y se descarta la bóveda. La telemetría histórica solo se lee con la llave anterior, que la aplicación ofrece exportar antes de reemplazar. & Administrador \\
+Equipo del trabajador perdido o robado & Revocar el trabajador: el siguiente intento de renovación devuelve 401 y el agente borra credenciales, verificador del PIN, llave fijada y cola; las marcas pendientes se envían antes del borrado si la sesión aún sirve. & Administrador \\
+Código de enrolamiento expuesto & Regenerar el código; si ya se canjeó, revocar primero el dispositivo. & Administrador \\
+Servidor comprometido & El agente solo cifra a la llave fijada y detiene el envío si la huella cambia; las marcas del diario local conservan el hash y el \texttt{prev\_\allowbreak{}hash} confirmados. & Automático; el administrador debe revisar \\
+Cuenta de suscripción morosa & Bloqueo de la consola del administrador y pausa de telemetría; la asistencia no se bloquea. & Servidor \\
+Binario distribuido comprometido & Retirar la versión de GitHub Releases y publicar \texttt{SHA256SUMS.txt} de la versión corregida; no hay actualizador automático. & Equipo de producto \\
+\bottomrule
+\end{tabularx}
+\caption{Acciones de contención disponibles.}
+\label{tab:contencion}
+\end{table}
+
+\subsection{Guion mínimo propuesto}
+\begin{enumerate}
+  \item \textbf{Detección y clasificación.} Quién recibe el aviso, cómo se clasifica la gravedad y quién decide. Debe distinguir incidentes de datos personales (Ley 19.628 hoy, Ley 21.719 desde 2027-10-15) de incidentes de ciberseguridad
+    (Ley 21.663, solo si el proveedor o el cliente es servicio esencial u operador de importancia vital).
+  \item \textbf{Contención.} Aplicar las acciones de la Tabla~\ref{tab:contencion}; fijar quién puede rotar una llave o revocar dispositivos por el cliente.
+  \item \textbf{Notificación.} Avisar al empleador (responsable); definir plazos internos y, si corresponde, los externos (CSIRT Nacional con alerta temprana en 3 horas según las fuentes consultadas, \emph{verificar};
+    Agencia de Protección de Datos Personales desde su vigencia).
+  \item \textbf{Evidencia.} Conservar registros del servidor, hashes de la cadena de marcas y versiones de los binarios.
+  \item \textbf{Aprendizaje.} Informe posterior y tareas de corrección en \texttt{tasks/\allowbreak{}}.
+\end{enumerate}
+
+%% ====================================================================
+\section{Cadena de suministro, compilación y publicación}\label{sec:suministro}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{p{4.3cm} X l}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Aspecto} & \textbf{Estado observado} & \textbf{Estado} \\
+\midrule
+Versiones fijas & \texttt{Cargo.lock} y \texttt{package-lock.json} (ambas aplicaciones) en el repositorio; CI usa \texttt{npm ci}. Los \texttt{package.json} usan rangos con \texttt{\textasciicircum}. & Cumple \\
+Análisis de vulnerabilidades & No hay \texttt{cargo audit}, \texttt{cargo deny}, \texttt{npm audit} ni Dependabot configurados (no existen \texttt{deny.toml}, \texttt{audit.toml} ni \texttt{.github/\allowbreak{}dependabot.yml}). Se desconoce el estado actual de los avisos. & Brecha (B-02) \\
+Dependencias sin mantenimiento & Los enlaces de GTK 3 (\texttt{gtk = "0.18"}) usados en la bandeja de Linux figuran entre los crates que RustSec declaró sin mantenimiento en 2024 (\emph{verificar} el aviso vigente). & Por verificar \\
+Pruebas de CI & Formato, \texttt{clippy -D warnings}, pruebas de Rust, compilación y pruebas de las dos interfaces en Ubuntu 24.04. No se compilan ni prueban macOS ni Windows en CI hasta la publicación. & Parcial \\
+Acciones de GitHub & \texttt{actions/\allowbreak{}checkout@v4}, \texttt{actions/\allowbreak{}setup-node@v4}, \texttt{dtolnay/\allowbreak{}rust-toolchain@stable}, \texttt{actions/\allowbreak{}upload-artifact@v4}, \texttt{actions/\allowbreak{}download-artifact@v4}, \texttt{softprops/\allowbreak{}action-gh-release@v2}: fijadas por etiqueta. & Brecha (B-09) \\
+Permisos del flujo & \texttt{permissions: contents: read}; \texttt{contents: write} solo en el trabajo que crea el borrador de publicación. & Cumple \\
+Puerta de URL & \texttt{pre-check} falla sin \texttt{TELEMETRY\_\allowbreak{}API\_\allowbreak{}URL} o si no empieza con \texttt{https:/\allowbreak{}/\allowbreak{}}. & Cumple \\
+Textos legales en \texttt{release} & \texttt{build.rs} aborta con marcadores pendientes (LEG-06). & Cumple \\
+Firma de código & Variables de Apple, Windows y Tauri disponibles al paso de compilación; si faltan, el instalador queda sin firmar. & Parcial \\
+Sumas de verificación & \texttt{SHA256SUMS.txt} se genera y se publica con el borrador. & Cumple \\
+SBOM y procedencia & No se genera lista de materiales de software ni atestación de procedencia. & Brecha \\
+\bottomrule
+\end{tabularx}
+\caption{Cadena de suministro y publicación.}
+\label{tab:suministro}
+\end{table}
+
+%% ====================================================================
+\section{Brechas, riesgos residuales y recomendaciones}\label{sec:brechas}
+
+La severidad usa la escala \emph{alta} (permite saltarse una garantía central o deja una práctica esperada sin cubrir), \emph{media} (reduce una garantía o depende de otra defensa) y
+\emph{baja} (inconsistencia o mejora).
+
+{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.0cm}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{4.7cm}>{\raggedright\arraybackslash}p{2.2cm}}
+\caption{Brechas de seguridad, severidad y acción propuesta.}\label{tab:brechas}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{ID} & \textbf{Descripción y evidencia} & \textbf{Severidad} & \textbf{Acción propuesta} & \textbf{Regla} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{ID} & \textbf{Descripción y evidencia} & \textbf{Severidad} & \textbf{Acción propuesta} & \textbf{Regla} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+B-01 & El administrador descifra y muestra telemetría sin comparar el \texttt{worker\_\allowbreak{}id} y la categoría del interior del sobre con los del registro (\texttt{adm/\allowbreak{}commands/\allowbreak{}telemetry.rs}). & Alta & Comparar ambos campos tras descifrar y mostrar los desacuerdos como error de integridad; agregar una prueba con un sobre reubicado. & SEC-09 \\
+B-02 & Sin análisis de avisos de seguridad ni política de licencias. & Alta & Incorporar \texttt{cargo audit} o \texttt{cargo deny} y \texttt{npm audit} en CI y Dependabot; requiere aprobación para agregar herramientas. & Cadena de suministro \\
+B-03 & Sin procedimiento de respuesta a incidentes ni de notificación. & Alta & Formalizar el guion de la sección~\ref{sec:incidentes} con responsables y plazos. & Ley 21.663; Ley 21.719 \\
+B-04 & Sobres sin autenticación del remitente. & Media & Evaluar firmar el contenido con una llave del dispositivo del trabajador cuya huella el administrador fije en el enrolamiento; documentar que, mientras tanto, la telemetría no es evidencia ante un servidor malicioso. & SEC-01 (límite del diseño) \\
+B-05 & \texttt{offline.db} y \texttt{config.json} sin permisos explícitos; marcas en claro. & Media & Crear los archivos con 0600 y el directorio con 0700 en Unix y ACL del usuario en Windows; evaluar cifrado de la tabla de marcas. & SEC-21 \\
+B-06 & Contador de PIN solo en memoria. & Media & Persistir intentos y hora de bloqueo en el llavero; mantiene la regla de no bloqueo permanente. & SEC-19 \\
+B-07 & Auto-bloqueo en la interfaz web; 5 a 30 min en lugar de 1 a 60; variable de entorno sin uso. & Media & Mover el temporizador a Rust (el proceso de confianza) y alinear el rango o la regla; eliminar o implementar \texttt{ADMIN\_\allowbreak{}AUTO\_\allowbreak{}LOCK\_\allowbreak{}MINUTES}. & SEC-11 \\
+B-08 & Tubería con nombre de Windows sin ACL propia. & Media & Crear la tubería con descriptor de seguridad restringido al usuario actual. & SEC-18 \\
+B-09 & Acciones fijadas por etiqueta; secretos de firma en el entorno del paso de compilación. & Media & Fijar por commit; aislar la firma en un paso o trabajo posterior a la compilación y usar entornos protegidos de GitHub. & Cadena de suministro \\
+B-10 & Cuatro bloques \texttt{unsafe} de FFI; el README dice que no hay. & Baja & Corregir el README y documentar cada bloque; evaluar crates con envoltorios seguros. & AGENTS.md §3 \\
+B-11 & \texttt{style-src 'unsafe-inline'}. & Baja & Pasar a hojas de estilo con \emph{nonce} o hash si el empaquetado lo permite. & SEC-06 \\
+B-12 & El PIN pasa por una cadena de JavaScript. & Baja & Aceptar el riesgo (el PIN no se guarda) o capturar el PIN en una ventana nativa. & SEC-03 \\
+B-13 & Sin firma digital del servidor ni sello de tiempo de un tercero; el README habla de \emph{firma criptográfica} y \emph{no repudio}. & Media & Corregir el texto del README; evaluar firma del servidor sobre el comprobante o un sello RFC 3161 como mejora. & ATT-03 \\
+B-14 & La ventana del trabajador no tiene una prueba de CSP equivalente a la del administrador. & Baja & Agregar la prueba de configuración al conjunto de \texttt{worker-client/\allowbreak{}test}. & SEC-06 \\
+B-15 & La regla de \texttt{unwrap}/\texttt{expect} se cumple hoy (verificado con \texttt{clippy} el 2026-12-01) pero no se aplica por configuración (\texttt{[lints]}) ni en CI. & Baja & Activar los lints en una tarea de calidad para que no retroceda. & AGENTS.md §3 \\
+\end{longtable}
+}
+
+\subsection{Riesgos residuales aceptados}
+\begin{itemize}
+  \item La sesión del usuario del sistema operativo es el límite de confianza local (procesos del mismo usuario con el llavero desbloqueado).
+  \item Pérdida de la contraseña maestra y de todos los respaldos: la telemetría histórica es irrecuperable por diseño; la asistencia no se afecta.
+  \item Un PIN compartido es indistinguible del titular, porque el producto evita la biometría.
+  \item Inyección de código de inicio de sesión de otro proceso en el equipo del administrador mientras la sesión está desbloqueada.
+\end{itemize}
+
+%% ====================================================================
+\section{Verificación}
+
+El reporte de la tarea (\texttt{tasks/\allowbreak{}hdoc/\allowbreak{}task-03-legal-seguridad.md}) contiene la salida de los comandos de verificación ejecutados el 2026-12-01 en la rama \texttt{dev/\allowbreak{}hdoc-03}.
+Resultados de la ejecución del 2026-12-01: \texttt{cargo fmt --all --check} sin diferencias; \texttt{cargo clippy --workspace --all-targets -- -D warnings} sin advertencias;
+\texttt{cargo test --workspace} con 434 pruebas aprobadas (\texttt{telemetry-crypto-core} 52, \texttt{agent} 162, \texttt{agent-ipc} 25, \texttt{agent-ui-core} 15, \texttt{admin-client-core} 180); pruebas de las
+interfaces: 134 en el administrador y 47 en el trabajador, con sus compilaciones de producción correctas. Cargo informa además que el crate \texttt{block} 0.1.6 contiene código que una versión futura de Rust rechazará (dependencia transitiva).
+Las afirmaciones de este informe sobre código se obtuvieron leyendo el árbol de fuentes en el commit \texttt{a1921a8}; las pruebas se citan por nombre de función y se pueden
+buscar con \texttt{grep}. Un cambio posterior en el código puede invalidar una fila de las matrices.
+
+%% ====================================================================
+\section{Glosario}
+
+\begin{glosario}
+  \termino{AAD}{Datos asociados autenticados: texto que AES-GCM autentica sin cifrar; aquí separa los respaldos de llave de los sobres de telemetría.}
+  \termino{Argon2id}{Función de derivación de claves que consume memoria; protege el PIN y la contraseña maestra.}
+  \termino{CSP}{\emph{Content Security Policy}: política que limita el origen de scripts, estilos e imágenes que carga la ventana web.}
+  \termino{DEK}{Llave de cifrado de datos derivada para un sobre.}
+  \termino{HKDF}{Función que expande un secreto compartido en llaves simétricas.}
+  \termino{KEK}{Llave derivada de la contraseña maestra que cifra la llave privada.}
+  \termino{Llavero del SO}{Almacén de credenciales del sistema operativo (Keychain, Credential Manager o Secret Service).}
+  \termino{PKCE}{\emph{Proof Key for Code Exchange}: extensión de OAuth 2.0 que ata el código de autorización al cliente que lo pidió.}
+  \termino{STRIDE}{Clasificación de amenazas: suplantación, manipulación, repudio, divulgación, denegación de servicio y elevación de privilegios.}
+  \termino{Zeroize}{Borrado garantizado de la memoria que contuvo un secreto.}
+\end{glosario}
+
+%% ====================================================================
+\section{Referencias}
+
+\begin{enumerate}
+  \item \texttt{.ai-context/\allowbreak{}constraints.md}, \texttt{security-model.md}, \texttt{architecture.md}, \texttt{api-contract.md}, \texttt{implementation-status.md},
+    \texttt{pre-merge-review-develop-AGENTS.md} y \texttt{handoff.md} (repositorio, consultados el 2026-12-01).
+  \item \texttt{docs/\allowbreak{}md/\allowbreak{}telemetry-payloads.md}, \texttt{docs/\allowbreak{}md/\allowbreak{}legal/\allowbreak{}marco-legal-cl.md}.
+  \item \texttt{.github/\allowbreak{}workflows/\allowbreak{}ci.yml}, \texttt{release.yml} y \texttt{docs.yml} (repositorio).
+  \item Dirección del Trabajo. Resolución Exenta N° 38 de 2024. Diario Oficial N° 43.846, 2024-05-09, CVE 2489163.
+  \item Carey (2025-03-03) y ANCI sobre la Ley 21.663; consultas del 2026-12-01 (ver Informe Legal, sección de referencias).
+  \item OWASP. \emph{Password Storage Cheat Sheet} (parámetros mínimos de Argon2id). \emph{Verificar} la versión vigente.
+  \item RustSec Advisory Database (avisos de 2024 sobre los enlaces de GTK 3). \emph{Verificar}.
+\end{enumerate}
+
+\end{document}

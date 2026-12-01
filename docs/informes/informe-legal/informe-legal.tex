@@ -1,0 +1,732 @@
+\documentclass{../../plantilla/raysac-informe}
+
+\producto{blindmetrics-apps}
+\titulo{Informe Legal: Cumplimiento Normativo Chileno del Registro de Asistencia, Protección de Datos Personales y Ciberseguridad}
+\titulocorto{Informe Legal}
+\version{0.1.0}
+\fecha{2026-12-01}
+\clasificacion{Uso interno}
+\autor{raysac}
+
+\begin{document}
+
+\portada
+
+\begin{controlversiones}
+  \cvfila{0.1.0}{2026-12-01}{raysac}{Versión inicial (HDOC-03). Matriz de cumplimiento de la Resolución Exenta N° 38/2024 de la Dirección del Trabajo contrastada con el texto oficial del Diario Oficial (CVE 2489163) y con el código del repositorio; análisis de la Ley 19.628, de la Ley 21.719 y de su postergación por la Ley 21.855, de la Ley 21.663, de la Ley 19.799 y del Código del Trabajo; inventario de datos personales; estado de los textos legales; brechas y riesgos.}
+\end{controlversiones}
+
+\avisolegalestandar
+
+\begin{avisolegal}
+  Este informe fue elaborado por el equipo técnico a partir del texto oficial de la Resolución Exenta N° 38 y de fuentes
+  secundarias para las demás normas (estudios jurídicos, BCN). \textbf{No ha sido revisado por un abogado.} Donde dice
+  \emph{(verificar)} la disposición no se leyó en su texto oficial. El producto \textbf{no cuenta con autorización ni
+  certificación} de la Dirección del Trabajo y no debe presentarse como si las tuviera (LEG-07).
+\end{avisolegal}
+
+\clearpage
+\preliminares
+
+%% ====================================================================
+\section{Resumen ejecutivo}
+
+\subsection{Qué se evaluó}
+Este informe contrasta lo que exige la normativa chilena con lo que implementan las aplicaciones de escritorio de
+\texttt{blindmetrics-apps}: la app del trabajador (\texttt{worker-client}, con su servicio \texttt{agent} y su ventana
+\texttt{agent-ui}), la app del administrador (\texttt{admin-client}) y el crate compartido \texttt{telemetry-crypto-core}.
+La evaluación se hizo leyendo el código, las pruebas, \texttt{.ai-context/\allowbreak{}constraints.md}, los textos de
+\texttt{docs/\allowbreak{}md/\allowbreak{}legal/\allowbreak{}} y el texto oficial de la Resolución Exenta N° 38 (R38), publicada en el Diario Oficial N° 43.846 del
+2024-05-09 (CVE 2489163), que se descargó y leyó completo el 2026-12-01.
+
+Las obligaciones que recaen sobre el servidor (\texttt{telemetry-api}) o el portal (\texttt{telemetry-web}) viven en
+repositorios hermanos que no se pueden leer desde este repositorio. Para ellas el informe indica la parte que el cliente
+cumple y declara el resto como \textbf{delegado al servidor}, con su fuente (contrato de API y documentos
+de \texttt{.ai-context/\allowbreak{}}) y sin darlo por verificado.
+
+\subsection{Conclusiones principales}
+\begin{enumerate}
+  \item \textbf{Registro de asistencia (R38).} El cliente implementa las reglas que le corresponden: marca solo por acto
+    deliberado con PIN (arts. 35 y 36), hash SHA-256 encadenado con vector de prueba compartido (art. 8), cola de marcas
+    sin conexión (art. 10), nunca bloquea la marca por suscripción, telemetría o ubicación (art. 38), acceso del trabajador
+    a su historial de 5 años (art. 22.1), procedimiento de corrección de 48 horas con las reglas de no perjuicio y día
+    hábil siguiente (arts. 39 a 41) y reportes con los filtros del art. 25. La Tabla~\ref{tab:resumen_estado} cuenta
+    los requisitos por estado.
+  \item \textbf{El producto no está certificado ni autorizado.} La autorización de la Dirección del Trabajo (R38 arts. 3, 64 a 69)
+    exige el informe de una empresa certificadora independiente y no se ha iniciado. Mientras no exista, el empleador
+    incumple el art. 33 del Código del Trabajo si lo usa como único sistema (R38 art. 58 b). Es la brecha de mayor impacto comercial.
+  \item \textbf{Los textos legales son borradores con campos pendientes.} Los términos del trabajador, los términos del
+    empleador y la política de privacidad llevan \emph{borrador pendiente de revisión legal} y contienen marcadores sin
+    completar (7, 10 y 6 apariciones en los términos del trabajador, los términos del empleador y la política, respectivamente). Una compilación \texttt{release} falla por diseño mientras existan (LEG-06).
+  \item \textbf{La Ley 21.719 no está vigente.} La Ley 21.855, publicada el 2026-11-23, postergó su entrada en vigencia del
+    2026-12-01 al 2027-10-15. Hoy rige la Ley 19.628 en su texto actual. El documento \texttt{marco-legal-cl.md} (§4) todavía
+    indica 2026-12-01 y debe actualizarse.
+  \item \textbf{Hay brechas funcionales declaradas.} No existe un backend de geolocalización del sistema operativo, de modo que la
+    ubicación al marcar (R38 art. 53) no se puede ofrecer hoy (AGENT-15). El proceso de certificación exigiría además
+    una prueba de precisión que hoy no es posible (art. 65 e). Las categorías de telemetría de ubicación y capturas de pantalla
+    siguen pendientes de revisión legal.
+  \item \textbf{Ciberseguridad.} La Ley 21.663 alcanza a servicios esenciales y operadores de importancia vital. Si el proveedor o
+    alguno de sus clientes cae en esas categorías es una determinación jurídica pendiente. El detalle técnico de los controles
+    está en el Informe de Seguridad.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l c X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Estado} & \textbf{Filas} & \textbf{Significado} \\
+\midrule
+Cumple (cliente) & 29 & El cliente implementa la obligación y hay prueba o documento que lo respalda. \\
+Parcial & 5 & Implementado con una limitación declarada en la columna de observaciones. \\
+Servidor & 8 & La obligación recae en \texttt{telemetry-api} o \texttt{telemetry-web}; no se puede verificar aquí. \\
+Empleador & 4 & La obligación es del empleador y el software solo la facilita o la recuerda. \\
+Planificado & 2 & Fuera del alcance actual; se señala la tarea o la fase. \\
+Brecha & 2 & No cumplido. Ver sección~\ref{sec:brechas}. \\
+\midrule
+\textbf{Total} & \textbf{50} & Filas de las Tablas~\ref{tab:r38_a} a~\ref{tab:r38_d}. \\
+\bottomrule
+\end{tabularx}
+\caption{Estado de los requisitos de la matriz R38 (sección~\ref{sec:r38}); la cuenta es por fila de la matriz.}
+\label{tab:resumen_estado}
+\end{table}
+
+%% ====================================================================
+\section{Alcance, método y fuentes}
+
+\subsection{Qué cubre y qué no cubre}
+\begin{itemize}
+  \item \textbf{Cubre:} el comportamiento del código de este repositorio frente a la normativa aplicable al registro
+    electrónico de asistencia y al tratamiento de datos personales de trabajadores y administradores.
+  \item \textbf{No cubre:} el servidor, el portal web y la infraestructura (repositorios \texttt{telemetry-api} y
+    \texttt{telemetry-web}); la validación de los contratos de trabajo y reglamentos internos de cada empleador; la
+    certificación independiente que exige la R38.
+  \item \textbf{No es asesoría legal.} Las conclusiones deben ser validadas por un abogado laboralista y de datos personales.
+\end{itemize}
+
+\subsection{Método}
+\begin{enumerate}
+  \item Se descargó y se leyó completa la R38 desde el Diario Oficial el 2026-12-01 y se cotejaron los artículos citados por
+    \texttt{docs/\allowbreak{}md/\allowbreak{}legal/\allowbreak{}marco-legal-cl.md}. La numeración de este informe es la del texto oficial.
+  \item Para cada artículo aplicable al cliente se buscó el módulo que lo implementa y la prueba que lo respalda. Las pruebas se
+    citan por nombre de función; las rutas de código se abrevian según la Tabla~\ref{tab:rutas}.
+  \item Para las demás leyes se usaron fuentes secundarias, citadas con fecha de consulta en la sección~\ref{sec:referencias}.
+  \item Nada se da por cumplido sin evidencia. Lo que depende de otro repositorio se marca \textbf{Servidor}.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Abreviatura} & \textbf{Directorio del repositorio} \\
+\midrule
+\texttt{crypto/\allowbreak{}} & \texttt{telemetry-crypto-core/\allowbreak{}src/\allowbreak{}} \\
+\texttt{agent/\allowbreak{}} & \texttt{worker-client/\allowbreak{}service/\allowbreak{}src/\allowbreak{}} (crate \texttt{agent}) \\
+\texttt{ipc/\allowbreak{}} & \texttt{worker-client/\allowbreak{}ipc/\allowbreak{}src/\allowbreak{}} (crate \texttt{agent-ipc}) \\
+\texttt{win/\allowbreak{}} & \texttt{worker-client/\allowbreak{}src/\allowbreak{}} (interfaz React de la ventana del trabajador) \\
+\texttt{adm/\allowbreak{}} & \texttt{admin-client/\allowbreak{}src-tauri/\allowbreak{}src/\allowbreak{}} (crate \texttt{admin-client-core}) \\
+\texttt{admui/\allowbreak{}} & \texttt{admin-client/\allowbreak{}src/\allowbreak{}} (interfaz React del administrador) \\
+\texttt{legal/\allowbreak{}} & \texttt{docs/\allowbreak{}md/\allowbreak{}legal/\allowbreak{}} \\
+\bottomrule
+\end{tabularx}
+\caption{Abreviaturas de rutas usadas en las matrices.}
+\label{tab:rutas}
+\end{table}
+
+\subsection{Roles frente a la ley}
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l p{3.6cm} X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Parte} & \textbf{Rol} & \textbf{Fundamento en el repositorio} \\
+\midrule
+Empleador (cliente) & Responsable de los datos de sus trabajadores; obligado por el art. 33 del Código del Trabajo & \texttt{legal/\allowbreak{}politica-privacidad.md} §1; \texttt{legal/\allowbreak{}terminos-empleador.md} §5. \\
+Proveedor & Encargado del tratamiento (datos de los trabajadores) y responsable (datos de la cuenta del administrador y de facturación); \emph{prestador} para la R38 & \texttt{legal/\allowbreak{}politica-privacidad.md} §1; R38 art. 59. \\
+Trabajador & Titular de los datos; usuario obligado del sistema que implemente su empleador (R38 art. 51) & \texttt{legal/\allowbreak{}terminos-trabajador.md}. \\
+Dirección del Trabajo & Fiscalizador con acceso irrestricto de solo lectura (R38 art. 22.4) & \texttt{legal/\allowbreak{}politica-privacidad.md} §3. \\
+\bottomrule
+\end{tabularx}
+\caption{Roles de las partes.}
+\label{tab:roles}
+\end{table}
+
+%% ====================================================================
+\section{Marco normativo y vigencia}
+
+La Tabla~\ref{tab:normas} lista las normas consideradas y su estado al 2026-12-01. La columna \emph{Lectura} indica si el texto
+oficial se leyó en esta tarea.
+
+{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{4.5cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{2.4cm}}
+\caption{Normas aplicables y estado al 2026-12-01.}\label{tab:normas}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{Norma} & \textbf{Materia} & \textbf{Vigencia y estado} & \textbf{Lectura} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{Norma} & \textbf{Materia} & \textbf{Vigencia y estado} & \textbf{Lectura} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Código del Trabajo, art. 33 & Obligación del empleador de llevar un registro de asistencia y determinación de horas & Vigente. La R38 cita su inciso 2° como base de las autorizaciones de sistemas electrónicos (resuelvo cuarto). & Secundaria (R38 considerandos) \\
+Resolución Exenta N° 38 de 2024 (DT) & Requisitos obligatorios y autorización de los sistemas electrónicos de registro y control de asistencia & Publicada el 2024-05-09 (Diario Oficial N° 43.846, CVE 2489163) y vigente desde esa fecha (resuelvo segundo). Las autorizaciones generales anteriores vencieron el 2025-04-26 (resuelvo cuarto). & Texto oficial completo \\
+Código del Trabajo, arts. 5, 10, 22, 28, 31, 32, 34, 152 quáter J, 154 bis & Límites del poder del empleador (intimidad y vida privada), contenido del contrato, exclusiones de jornada, distribución y límites de jornada, horas extraordinarias, colación, desconexión del teletrabajador, reserva de información privada & Vigentes. Citados a través de la R38 y del marco interno; \emph{(verificar)} cada artículo. & Secundaria \\
+Ley 21.561 (reducción de jornada) & Jornada ordinaria semanal de 44 h hasta 2026-04-25, 42 h desde 2026-04-26 y 40 h desde 2028-04-26 & Parámetro con fechas en \texttt{admui/\allowbreak{}lib/\allowbreak{}schedule.ts} (ATT-11). & Secundaria \\
+Ley 21.220 (teletrabajo) & Trabajo a distancia y desconexión de al menos 12 horas continuas & Vigente. Aplicada en DP-12 y en la alerta de desconexión. & Secundaria \\
+Ley 19.628 (vida privada) & Protección de datos personales: consentimiento, finalidad, derechos de acceso, rectificación, cancelación y bloqueo & \textbf{Vigente en su texto actual} hasta que entre en vigencia la Ley 21.719 (ver abajo). & Secundaria \\
+Ley 21.719 (nueva ley de datos) & Reforma integral: Agencia de Protección de Datos Personales, derechos ARCO y portabilidad, deber de informar, brechas, multas & Publicada el 2024-12-13. \textbf{Entrará en vigencia el 2027-10-15}, no el 2026-12-01, por la Ley 21.855. & Secundaria \\
+Ley 21.855 & Posterga la vigencia de la Ley 21.719 y amplía de tres a cinco los consejeros de la Agencia & Publicada en el Diario Oficial el 2026-11-23. Las obligaciones y multas de la Ley 21.719 no cambian. & Resumen BCN y estudios jurídicos \\
+Ley 21.663 (marco de ciberseguridad) & Gestión de riesgos y reporte de incidentes de servicios esenciales y operadores de importancia vital; crea la ANCI & Publicada el 2024-04-08. Reporte de incidentes y régimen sancionatorio vigentes desde 2025-03-01. & Secundaria \\
+Ley 19.799 (documentos y firma electrónica) & Validez de documentos y firmas electrónicas & Vigente; relevante para la aceptación electrónica de términos. \emph{(verificar)} artículos. & Secundaria \\
+\end{longtable}
+}
+
+\subsection{Vigencia de la Ley 21.719: corrección respecto del marco interno}
+El documento \texttt{legal/\allowbreak{}marco-legal-cl.md} (§4, fechado 2026-10-11) afirma que la Ley 21.719 queda vigente desde
+2026-12-01 \emph{salvo que se apruebe la prórroga en trámite, a verificar a esa fecha}. La verificación a la fecha de este informe
+da el siguiente resultado:
+\begin{itemize}
+  \item El Congreso despachó la postergación el 2026-11-17 (Boletín 18.623-07).
+  \item La Ley 21.855 se publicó en el Diario Oficial el 2026-11-23 y fija la nueva entrada en vigencia el \textbf{2027-10-15}.
+  \item Las fuentes consultadas coinciden en que solo cambian la fecha y la composición del consejo de la Agencia.
+\end{itemize}
+Consecuencia: durante los próximos meses el tratamiento se rige por la Ley 19.628 vigente, y el producto debe prepararse
+para la Ley 21.719. Los \emph{términos del trabajador} (§10) y la \emph{política de privacidad} (§5) ya hablan de
+\emph{"desde la vigencia de la Ley N°21.719"}, lo que sigue siendo correcto. Se recomienda actualizar el marco interno en
+una tarea \emph{DOCSYNC} (no se modificó aquí porque \texttt{docs/\allowbreak{}md/\allowbreak{}legal/\allowbreak{}} es el origen del hash de los textos legales y
+\texttt{marco-legal-cl.md} es un documento de equipo; ver sección~\ref{sec:discrepancias}).
+
+%% ====================================================================
+\section{Resolución Exenta N° 38/2024: matriz artículo por artículo}\label{sec:r38}
+
+La Tabla~\ref{tab:r38_a} a la Tabla~\ref{tab:r38_d} recorren los artículos de la R38 que alcanzan a este repositorio.
+Cada fila indica la obligación según el texto oficial, cómo la cumple el software (módulo), la evidencia (prueba
+automatizada o documento) y el estado. Las pruebas citadas existen en el árbol de fuentes; los resultados de su ejecución
+están en la sección~\ref{sec:evidencia}.
+
+\subsection{Identificación, marcas, hash y sello de tiempo (arts. 5 a 11, 35 a 38)}
+
+{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.2cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{4.5cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{1.6cm}}
+\caption{Matriz R38, parte A: identificación, marcas, hash y sello de tiempo.}\label{tab:r38_a}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{Art.} & \textbf{Obligación} & \textbf{Implementación} & \textbf{Evidencia} & \textbf{Estado} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{Art.} & \textbf{Obligación} & \textbf{Implementación} & \textbf{Evidencia} & \textbf{Estado} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+5 & Plataforma, manuales y reportes en castellano & Interfaces y mensajes en español de Chile. El título de ventana del administrador (\texttt{tauri.conf.json}) sigue en inglés (\emph{Zero-Knowledge Console}) y algunos mensajes técnicos internos también. & \texttt{admui/\allowbreak{}lib/\allowbreak{}errors.ts} traduce los códigos de error al español. & Parcial \\
+6 & Componentes mínimos: captura, identificación, portal de fiscalización, base de datos, geolocalización opcional & Captura = app del trabajador; identificación = PIN. Base de datos y portal los aportan \texttt{telemetry-api} y \texttt{telemetry-web}. & \texttt{.ai-context/\allowbreak{}architecture.md}; \texttt{docs/\allowbreak{}diagramas/\allowbreak{}fuentes/\allowbreak{}componentes.puml}. & Servidor \\
+7 b, c & Identificación presencial o por login remoto desde computadores & Equipo vinculado por enrolamiento más PIN personal confirmado en cada marca. & \texttt{agent/\allowbreak{}attendance/\allowbreak{}service.rs}, \texttt{test\_\allowbreak{}attendance\_\allowbreak{}exempt\_\allowbreak{}and\_\allowbreak{}unlinked\_\allowbreak{}and\_\allowbreak{}no\_\allowbreak{}pin}. & Cumple (cliente) \\
+7 f & Cambio de clave a voluntad, sin anexo, con parámetros mínimos; correo automático con el resultado, fecha y hora & Alta y cambio de PIN en la app (\texttt{win/\allowbreak{}components/\allowbreak{}PinSettings.tsx}); política de 6 a 8 dígitos (SEC-20) en \texttt{crypto/\allowbreak{}pin.rs}. El cliente informa el evento (\texttt{PIN\_\allowbreak{}SET}, \texttt{PIN\_\allowbreak{}CHANGED}) sin enviar el PIN y lo reintenta si falla. El correo lo emite el servidor. & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}pin\_\allowbreak{}policy\_\allowbreak{}set\_\allowbreak{}change\_\allowbreak{}and\_\allowbreak{}events}, \texttt{test\_\allowbreak{}attendance\_\allowbreak{}pin\_\allowbreak{}event\_\allowbreak{}failure\_\allowbreak{}is\_\allowbreak{}retried\_\allowbreak{}later}, pruebas de \texttt{crypto/\allowbreak{}pin.rs}. & Cumple (cliente); correo: Servidor \\
+7 g & Dos alternativas de identificación, una sin biometría ni datos personales; el empleador define primaria y secundaria en contrato o reglamento & Primaria: PIN (sin biometría). Secundaria: inicio de sesión del trabajador en el portal web (\texttt{telemetry-web}, TASK-WEB-09 según \texttt{implementation-status.md} §6). El empleador debe fijarlas en su reglamento (\texttt{legal/\allowbreak{}terminos-empleador.md} §4, ítem 2). & \texttt{.ai-context/\allowbreak{}security-model.md} §9.2; no verificable aquí. & Servidor; Empleador \\
+8 & Hash o checksum automático por marca con funciones nativas (SHA-2 recomendado); consulta web por el mismo hash & SHA-256 (crate \texttt{sha2}) sobre el prefijo de dominio \texttt{telemetry-mark-v1\textbackslash 0} y la forma canónica JSON de 13 campos, que incluye \texttt{prev\_\allowbreak{}hash} (cadena por trabajador). Verificación en tiempo constante. El agente recalcula el hash de cada marca confirmada y conserva como evidencia la que no coincide. & Vector compartido \texttt{telemetry-crypto-core/\allowbreak{}tests/\allowbreak{}vectors/\allowbreak{}attendance-mark-v1.json}; \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}online\_\allowbreak{}201\_\allowbreak{}hash\_\allowbreak{}verified\_\allowbreak{}confirmed}, \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}hash\_\allowbreak{}mismatch\_\allowbreak{}is\_\allowbreak{}kept\_\allowbreak{}as\_\allowbreak{}evidence}. Consulta web: \texttt{GET /\allowbreak{}attendance/\allowbreak{}verify/\allowbreak{}:hash} (servidor). & Cumple (cliente); consulta: Servidor \\
+9 & Toda marca se transmite en línea a una base central & \texttt{POST /\allowbreak{}attendance/\allowbreak{}marks} inmediato tras confirmar el PIN; la marca se guarda antes de enviar (ATT-04). & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}online\_\allowbreak{}201\_\allowbreak{}hash\_\allowbreak{}verified\_\allowbreak{}confirmed}. & Cumple (cliente) \\
+10 & Marcas sin conexión solo en casos justificados; envío automático al volver la señal & Diario local \texttt{marks} en \texttt{offline.db} (SQLite WAL), estado \texttt{PENDING} antes de cualquier llamada, envío en orden de hora del equipo, marca \texttt{offline: true}, idempotencia por \texttt{client\_\allowbreak{}mark\_\allowbreak{}id} (UUID v7). Una marca rechazada con 400 no se reintenta y se informa al trabajador. & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}offline\_\allowbreak{}then\_\allowbreak{}reconnect\_\allowbreak{}confirms\_\allowbreak{}with\_\allowbreak{}offline\_\allowbreak{}flag}, \texttt{test\_\allowbreak{}attendance\_\allowbreak{}queue\_\allowbreak{}drains\_\allowbreak{}in\_\allowbreak{}device\_\allowbreak{}ts\_\allowbreak{}order}, \texttt{test\_\allowbreak{}attendance\_\allowbreak{}duplicate\_\allowbreak{}200\_\allowbreak{}is\_\allowbreak{}idempotent}, \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}400\_\allowbreak{}rejected\_\allowbreak{}with\_\allowbreak{}reason\_\allowbreak{}and\_\allowbreak{}never\_\allowbreak{}retried}. & Cumple (cliente) \\
+11 & Sello de tiempo electrónico & La hora oficial es la del servidor (\texttt{server\_\allowbreak{}ts}); la del equipo se guarda aparte (\texttt{device\_\allowbreak{}ts}). El cliente calcula el desfase con el servidor (\texttt{server\_\allowbreak{}time\_\allowbreak{}offset}) y no modifica el reloj (ATT-10). & \texttt{agent/\allowbreak{}attendance/\allowbreak{}service.rs}; hash de 13 campos incluye ambas horas. & Cumple (cliente) \\
+35, 36 a & La marca es un acto voluntario y consciente; el trabajador sabe de antemano qué acción marca & Único camino: botón más PIN en \texttt{agent-ui}. Las tareas de fondo (recordatorios, sincronización) no pueden crear marcas. & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}background\_\allowbreak{}tasks\_\allowbreak{}never\_\allowbreak{}post\_\allowbreak{}a\_\allowbreak{}mark}. & Cumple (cliente) \\
+36 b & La hora nunca queda al arbitrio del empleador & Hora del servidor; el administrador no puede fijarla, solo proponer correcciones. & \texttt{adm/\allowbreak{}commands/\allowbreak{}attendance.rs}. & Cumple (cliente) \\
+36 c & Marcas repetidas seguidas: se conserva la primera & El servidor responde con la marca original (\texttt{duplicate\_\allowbreak{}of}); el cliente la muestra. & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}duplicate\_\allowbreak{}200\_\allowbreak{}is\_\allowbreak{}idempotent}. & Cumple (cliente); regla: Servidor \\
+37 & Se permite automatizar la siguiente actividad lógica en dobles marcas & Fin de colación reanuda la jornada sin segunda marca (\texttt{.ai-context/\allowbreak{}domain.md} §10.1). & Documento. & Cumple (cliente) \\
+38 & Prohibido bloquear equipos o aplicaciones de marcación, incluido por feriado, licencia o permiso & Marcar no depende de suscripción, telemetría, llave, ubicación ni de una nueva versión de términos tras la primera aceptación (ATT-02). Ver observación sobre la aceptación inicial en la sección~\ref{sec:brechas}. & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}never\_\allowbreak{}depends\_\allowbreak{}on\_\allowbreak{}run\_\allowbreak{}mode}, \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}with\_\allowbreak{}newer\_\allowbreak{}terms\_\allowbreak{}pending\_\allowbreak{}still\_\allowbreak{}works}. & Cumple (cliente), con riesgo de interpretación \\
+\end{longtable}
+}
+
+\subsection{Comprobantes, seguridad, acceso y reportes (arts. 12 a 28)}
+
+{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.2cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{4.5cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{1.6cm}}
+\caption{Matriz R38, parte B: comprobantes, seguridad, acceso y reportes.}\label{tab:r38_b}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{Art.} & \textbf{Obligación} & \textbf{Implementación} & \textbf{Evidencia} & \textbf{Estado} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{Art.} & \textbf{Obligación} & \textbf{Implementación} & \textbf{Evidencia} & \textbf{Estado} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+12, 13 & Comprobante automático por correo personal desde cuenta no nominativa, imprimible, con los campos del art. 13 (fecha \texttt{dd/\allowbreak{}mm/\allowbreak{}aa}, hora \texttt{hh:mm:ss}, nombre, RUN con puntos y guion, empleador, lugar, hash) & El correo lo emite el servidor (cola transaccional de salida, según \texttt{.ai-context/\allowbreak{}handoff.md} §3). El cliente muestra el comprobante como complemento (\texttt{win/\allowbreak{}components/\allowbreak{}MarkDetail.tsx}), valida el RUN con módulo 11 (\texttt{crypto/\allowbreak{}rut.rs}) y avisa si el trabajador no tiene correo (\texttt{NO\_\allowbreak{}RECEIPT\_\allowbreak{}EMAIL}). & Pruebas de \texttt{crypto/\allowbreak{}rut.rs}; \texttt{.ai-context/\allowbreak{}api-contract.md} §9. & Servidor; cliente: Cumple \\
+14 a, c, d & Seguridad de la base, impedir adulteración posterior, control de acceso por perfil & Datos de asistencia solo en servidor; el cliente no puede modificar marcas existentes (solo propone correcciones nuevas). Transporte TLS: las compilaciones \texttt{release} exigen \texttt{https:/\allowbreak{}/\allowbreak{}} (SEC-10). & \texttt{worker-client/\allowbreak{}service/\allowbreak{}build.rs}, \texttt{admin-client/\allowbreak{}src-tauri/\allowbreak{}build.rs}; \texttt{.github/\allowbreak{}workflows/\allowbreak{}release.yml} (puerta \texttt{pre-check}). & Cumple (cliente); base: Servidor \\
+14 b & Respaldos con hash; alteraciones destacadas en pantalla y reportes & Toda alteración queda visible con marca en la interfaz (ATT-05) y la cadena de hashes la hace detectable. Respaldos de la base: servidor. & \texttt{admui/\allowbreak{}components/\allowbreak{}MarkDetailDrawer.tsx}. & Parcial: respaldos Servidor \\
+15 & Visibilidad por perfil y registro de auditoría de perfiles & Servidor. & \texttt{.ai-context/\allowbreak{}domain.md} §2. & Servidor \\
+16, 20 & Disponibilidad permanente, redundancia, base replicada y respaldada, versiones con soporte & Requisitos de infraestructura del servidor; el repositorio no los puede cumplir. Pendiente según \texttt{legal/\allowbreak{}marco-legal-cl.md} §8, punto 5. & No verificable aquí. & Servidor \\
+17, 23, 24 & Portal de fiscalización (HTTPS, TLS 1.2 o superior, 24x7); ingreso con correo \texttt{@dt.gob.cl} y clave de 5 días & \texttt{telemetry-web} (TASK-WEB-10 según \texttt{implementation-status.md}). & No verificable aquí. & Servidor \\
+22.1 & Acceso permanente e irrestricto del trabajador a todos sus registros, mínimo 5 años, con interfaz simple & \texttt{win/\allowbreak{}views/\allowbreak{}RecordsView.tsx} lista marcas, correcciones y comprobantes; el acceso funciona con la suscripción del empleador bloqueada (ATT-06) y sin conexión desde el diario local, que se conserva 5 años (\texttt{RETENTION\_\allowbreak{}YEARS}). & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}offline\_\allowbreak{}reads\_\allowbreak{}come\_\allowbreak{}from\_\allowbreak{}local\_\allowbreak{}journal}, \texttt{test\_\allowbreak{}journal\_\allowbreak{}retention\_\allowbreak{}keeps\_\allowbreak{}pending\_\allowbreak{}and\_\allowbreak{}recent\_\allowbreak{}marks}. & Cumple (cliente) \\
+22.2 & El empleador ve todo con perfil de administrador & Consola de asistencia de \texttt{admin-client} (ADMIN-15). & \texttt{adm/\allowbreak{}commands/\allowbreak{}attendance.rs}; pruebas de \texttt{admin-client/\allowbreak{}test/\allowbreak{}attendance.test.mjs}. & Cumple (cliente) \\
+22.3, 22.4, 22.5, 26 & Acceso de terceros, de la DT, auditoría de conexiones de funcionarios e informe mensual de clientes & Servidor y proveedor. & No verificable aquí. & Servidor \\
+25 & Filtros de reportes (individual, grupal, período, rango hasta 5 años, tipo de jornada, turno, establecimiento, cargo) & \texttt{adm/\allowbreak{}commands/\allowbreak{}reports.rs} valida los filtros y fija el rango máximo (60 meses; 24 meses para domingos y festivos). & Pruebas de \texttt{reports.rs}; \texttt{admin-client/\allowbreak{}test/\allowbreak{}reports.test.mjs}. & Cumple (cliente) \\
+27 & Seis reportes obligatorios & La app expone cinco (\texttt{ReportKind}: asistencia, jornada diaria, domingos y festivos, modificaciones de turnos, incidentes técnicos) que el servidor calcula. El sexto, \emph{reporte diario}, es un correo del servidor sin endpoint. & \texttt{adm/\allowbreak{}commands/\allowbreak{}reports.rs}. & Cumple (cliente); sexto: Servidor \\
+28, 44 & Formato (Excel, PDF, Word), vista previa idéntica, cálculos al segundo sin redondeo & Cálculo y exportación en el servidor (ATT-09: las apps no recalculan). El archivo descargado se escribe con permisos 0600 y sin sobrescribir. & \texttt{adm/\allowbreak{}commands/\allowbreak{}reports.rs}; vista previa idéntica: no verificable aquí. & Servidor \\
+\end{longtable}
+}
+
+\subsection{Correcciones, alertas, geolocalización y datos personales (arts. 39 a 62)}
+
+{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.2cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{4.5cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{1.6cm}}
+\caption{Matriz R38, parte C: correcciones, alertas, geolocalización y datos personales.}\label{tab:r38_c}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{Art.} & \textbf{Obligación} & \textbf{Implementación} & \textbf{Evidencia} & \textbf{Estado} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{Art.} & \textbf{Obligación} & \textbf{Implementación} & \textbf{Evidencia} & \textbf{Estado} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+39, 40 & El empleador solo puede modificar, agregar o corregir marcas en casos definidos; correo al trabajador con el detalle; 48 horas para oponerse; sin oposición se consolida, con oposición permanece la original & Administrador: formulario de corrección con motivo de 5 a 500 caracteres (\texttt{adm/\allowbreak{}commands/\allowbreak{}attendance.rs}). Trabajador: lista, acepta u opone desde la app (\texttt{respond\_\allowbreak{}correction}), con aviso local una sola vez. El correo y el plazo de 48 horas los aplica el servidor. & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}corrections\_\allowbreak{}list\_\allowbreak{}accept\_\allowbreak{}oppose\_\allowbreak{}and\_\allowbreak{}409}, \texttt{test\_\allowbreak{}attendance\_\allowbreak{}new\_\allowbreak{}pending\_\allowbreak{}correction\_\allowbreak{}notifies\_\allowbreak{}once}; \texttt{admin-client/\allowbreak{}test/\allowbreak{}correction-timezone.test.mjs}. & Cumple (cliente); plazo y correo: Servidor \\
+41 a & Toda alteración visible con signo, símbolo o color & Marca visible en la interfaz del trabajador y del administrador (ATT-05). & \texttt{admui/\allowbreak{}components/\allowbreak{}MarkDetailDrawer.tsx}, \texttt{win/\allowbreak{}components/\allowbreak{}MarkDetail.tsx}. & Cumple (cliente) \\
+41 b, c & Solo si no perjudica al trabajador; solo desde el día hábil siguiente & El cliente administrador valida localmente que el inicio solo se adelante y el término solo se postergue, exige la confirmación de no perjuicio y rechaza correcciones del mismo día. La regla definitiva la aplica el servidor (\texttt{CORRECTION\_\allowbreak{}HARMS\_\allowbreak{}WORKER}). & \texttt{adm/\allowbreak{}commands/\allowbreak{}attendance.rs} (validaciones y mensaje \emph{"desde el día hábil siguiente"}). & Cumple (cliente); regla definitiva: Servidor \\
+41 d & No se pueden automatizar las marcas de inicio y fin de jornada & Ninguna ruta del código crea marcas por inicio de sesión, encendido, actividad o telemetría (ATT-01). & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}background\_\allowbreak{}tasks\_\allowbreak{}never\_\allowbreak{}post\_\allowbreak{}a\_\allowbreak{}mark}. & Cumple (cliente) \\
+42 & No programar descuentos diarios automáticos & El producto no calcula remuneraciones. & Alcance del producto. & Cumple (cliente) \\
+43, 45.3, 46, 47 & Compensación de horas con descanso, aviso de 30 días, flexibilidad horaria, documentos y solicitudes del trabajador & Fuera del alcance de la versión actual. Se declara fase posterior en \texttt{legal/\allowbreak{}marco-legal-cl.md} §3.4. & No implementado. & Planificado \\
+45.1 & Alertas por correo a los 30 minutos de una marca de inicio o término no realizada & Correo: servidor. El agente agrega un aviso local por día y marca. & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}missing\_\allowbreak{}start\_\allowbreak{}notification\_\allowbreak{}once\_\allowbreak{}per\_\allowbreak{}day}, \texttt{test\_\allowbreak{}attendance\_\allowbreak{}no\_\allowbreak{}missing\_\allowbreak{}notice\_\allowbreak{}when\_\allowbreak{}marked\_\allowbreak{}or\_\allowbreak{}exempt}. & Cumple (cliente); correo: Servidor \\
+45.2 & Alerta en pantalla si la jornada pactada excede los límites legales, sin impedir la carga & Advertencia al guardar jornadas de más de 10 horas diarias o sobre el máximo semanal vigente (44, 42 o 40 horas según fecha). No bloquea (ATT-11). & \texttt{admui/\allowbreak{}lib/\allowbreak{}schedule.ts}; \texttt{admin-client/\allowbreak{}test/\allowbreak{}schedule.test.mjs}. & Cumple (cliente) \\
+45.4 & Aviso 30 minutos antes de la desconexión del teletrabajador & Aviso local solo para trabajadores a distancia o híbridos; el correo es del servidor. & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}disconnection\_\allowbreak{}notice\_\allowbreak{}for\_\allowbreak{}remote\_\allowbreak{}workers\_\allowbreak{}only}. & Cumple (cliente); correo: Servidor \\
+34 & Cada trabajador mantiene un correo electrónico personal registrado, único & El alta del trabajador exige correo personal con validación (\texttt{validate\_\allowbreak{}personal\_\allowbreak{}email}); la unicidad la verifica el servidor al cargar. & \texttt{adm/\allowbreak{}commands/\allowbreak{}workers.rs}. & Cumple (cliente); unicidad: Servidor \\
+53 & Geolocalización solo al marcar, opcional, sin bloquear por distancia, no permanente, guardada 5 años & Una lectura única cuando la jornada pactada lo pide (\texttt{location\_\allowbreak{}at\_\allowbreak{}mark}); si no está disponible, la marca se envía sin ella. \textbf{Hoy no hay backend de geolocalización del sistema operativo}: \texttt{location\_\allowbreak{}available = false} y las dos apps lo informan (AGENT-15). & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}location\_\allowbreak{}read\_\allowbreak{}once\_\allowbreak{}only\_\allowbreak{}when\_\allowbreak{}schedule\_\allowbreak{}asks}, \texttt{test\_\allowbreak{}attendance\_\allowbreak{}snapshot\_\allowbreak{}reports\_\allowbreak{}location\_\allowbreak{}availability}. & Parcial (brecha de capacidad) \\
+55 & Trabajo a distancia: sin cámara ni audio obligatorios; geolocalización solo para la marca; jornada mixta suma ambas & Las capturas de pantalla no se inician para trabajadores remotos o híbridos (DP-05); el agente no usa cámara ni audio. & \texttt{test\_\allowbreak{}gate\_\allowbreak{}v3\_\allowbreak{}disconnection\_\allowbreak{}screenshots\_\allowbreak{}and\_\allowbreak{}location\_\allowbreak{}cause}. & Cumple (cliente) \\
+56 & Los mecanismos de identificación no vulneran derechos fundamentales; el control guarda proporción con la finalidad y se descarta toda vigilancia que exceda el registro de la jornada & Asistencia y telemetría son módulos independientes (ATT-07); el rechazo de la telemetría nunca afecta la asistencia. Las categorías de telemetría de ubicación y capturas están pendientes de revisión legal. & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}never\_\allowbreak{}depends\_\allowbreak{}on\_\allowbreak{}run\_\allowbreak{}mode}; \texttt{legal/\allowbreak{}marco-legal-cl.md} §6. & Parcial \\
+57.1, 57.2 & Consentimiento escrito, con finalidad, para datos fuera del art. 10 del Código del Trabajo (ubicación al marcar, teléfono, huella); prohibición de transferir a terceros salvo el prestador & El consentimiento escrito lo obtiene el empleador en el contrato o anexo; el administrador declara que existe al activar \texttt{location\_\allowbreak{}at\_\allowbreak{}mark}. El software no lo recoge ni lo verifica. Términos y política prohíben vender o ceder datos. & \texttt{legal/\allowbreak{}terminos-empleador.md} §4, ítem 4 y §5; \texttt{legal/\allowbreak{}politica-privacidad.md} §3. & Empleador \\
+57.3 & Derecho de eliminación durante la relación, salvo datos exigidos por ley & El trabajador pide copia o eliminación desde la app (\texttt{POST /\allowbreak{}workers/\allowbreak{}me/\allowbreak{}data-request}, \texttt{POST /\allowbreak{}workers/\allowbreak{}me/\allowbreak{}data-deletion}). Las marcas de 5 años no se eliminan. & \texttt{agent/\allowbreak{}ipc\_\allowbreak{}server.rs}; \texttt{win/\allowbreak{}views/\allowbreak{}MyDataView.tsx}. & Cumple (cliente); ejecución: Servidor \\
+57.4 & Destrucción de datos personales 90 a 120 días después del término de la relación & El agente borra credenciales, verificador del PIN, llave fijada y cola al revocarse el vínculo. El borrado en el servidor (correo personal, ubicación al marcar) no se puede verificar aquí; según \texttt{.ai-context/\allowbreak{}handoff.md} §4 la tarea de la API solo purga correo y causa de ubicación de trabajadores revocados tras 90 días y no toca las marcas. & \texttt{test\_\allowbreak{}revoked\_\allowbreak{}401\_\allowbreak{}wipes\_\allowbreak{}credentials\_\allowbreak{}and\_\allowbreak{}queue}, \texttt{test\_\allowbreak{}attendance\_\allowbreak{}prepare\_\allowbreak{}unlink\_\allowbreak{}sends\_\allowbreak{}pending\_\allowbreak{}then\_\allowbreak{}clears\_\allowbreak{}journal}. & Parcial; servidor: Servidor \\
+58 b, e, k, l & Infracciones del empleador: sistema no autorizado, alterar información, bloquear marcas, no mantener 5 años disponibles & Las marcas son de solo agregar (\emph{append-only}) y la cadena de hash hace detectable cualquier alteración; no hay bloqueo; el trabajador y el administrador ven 5 años. El inciso b depende de la autorización (ver fila de los arts. 3 y 64 a 69). & \texttt{crypto/\allowbreak{}attendance.rs}; pruebas del servicio de asistencia. & Cumple (cliente) \\
+59 c & El prestador responde por modificar la plataforma una vez autorizada; los cambios sustanciales exigen certificación parcial (art. 65 f) & Se requiere gobernanza de cambios posterior a la autorización: hoy no existe un proceso formal. & Sin evidencia; no hay autorización todavía. & Planificado \\
+\end{longtable}
+}
+
+\subsection{Autorización y certificación (arts. 3, 60 a 73)}
+
+{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.2cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{4.5cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{1.6cm}}
+\caption{Matriz R38, parte D: autorización, certificación y deberes de información.}\label{tab:r38_d}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{Art.} & \textbf{Obligación} & \textbf{Implementación} & \textbf{Evidencia} & \textbf{Estado} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{Art.} & \textbf{Obligación} & \textbf{Implementación} & \textbf{Evidencia} & \textbf{Estado} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+3 a, b; 64 a 66; 69 & La autorización se otorga al sistema (Ordinario del Departamento Jurídico) y exige certificación previa de una persona jurídica independiente; el proceso incluye análisis de vulnerabilidades; la certificación se repite cada 24 meses y la autorización dura 2 años & \textbf{No iniciado.} Decisión pendiente del dueño (\texttt{legal/\allowbreak{}marco-legal-cl.md} §8, punto 2). El producto declara que no está autorizado (LEG-07). & \texttt{legal/\allowbreak{}terminos-empleador.md} §3; \texttt{legal/\allowbreak{}terminos-trabajador.md} §3.8. & Brecha \\
+65 e & Si hay geolocalización, el certificador exige ubicación con error menor a 30 m en el 95 \% de las marcas dentro de 3 minutos & Sin backend de geolocalización del sistema operativo no se puede cumplir ni probar. & AGENT-15 (nota de ubicación). & Brecha \\
+62 & El prestador informa que contratar el servicio implica entregar a la DT toda la información del sistema, sin restricción & Términos del empleador \S 4 ítem 10 y \S 6; política de privacidad \S 3. & \texttt{legal/\allowbreak{}terminos-empleador.md}. & Cumple (cliente) \\
+60, 61 & Reconvención y cancelación de la autorización ante incumplimientos del prestador & Aplica solo cuando exista autorización. & No aplica todavía. & Empleador \\
+31, 32 & Capacitación previa de los trabajadores; reglas de uso en reglamento interno o contrato; no se puede sancionar el mal uso no comunicado & Obligaciones del empleador; los términos las recuerdan y el producto no las puede cumplir por él. & \texttt{legal/\allowbreak{}terminos-empleador.md} §4, ítems 2 y 3; \texttt{legal/\allowbreak{}terminos-trabajador.md} §7. & Empleador \\
+48, 49, 50, 51, 52 & Un solo sistema por empresa, derecho de elegir el sistema, obligación de uso del trabajador, costos de equipos y conexión & Obligaciones del empleador; no son funciones del software. & \texttt{legal/\allowbreak{}marco-legal-cl.md} §3.5. & Empleador \\
+\end{longtable}
+}
+
+\begin{nota}
+  La cuenta de estados de la Tabla~\ref{tab:resumen_estado} se hizo sobre las filas de las Tablas~\ref{tab:r38_a} a~\ref{tab:r38_d}
+  y se recalcula al actualizar este informe. Una fila con dos estados cuenta con el primero
+  que aparece (por ejemplo, \emph{Cumple (cliente); correo: Servidor} cuenta como \emph{Cumple (cliente)} y
+  \emph{Servidor; cliente: Cumple} cuenta como \emph{Servidor}).
+\end{nota}
+
+%% ====================================================================
+\section{Protección de datos personales}
+
+\subsection{Régimen aplicable en la fecha del informe}
+\begin{itemize}
+  \item \textbf{Ley 19.628 (vigente).} Fija consentimiento y finalidad y reconoce los derechos de acceso, rectificación, cancelación y
+    bloqueo. Sigue rigiendo hasta que entre en vigencia la Ley 21.719.
+  \item \textbf{Ley 21.719 (postergada al 2027-10-15 por la Ley 21.855).} Crea la Agencia de Protección de Datos Personales; agrega
+    portabilidad y oposición a los derechos clásicos; exige base de licitud demostrable, deber de informar y reporte de brechas.
+    Según las síntesis de estudios jurídicos consultadas, las multas llegan a 5.000 UTM (leves), 10.000 UTM (graves) y 20.000 UTM
+    (gravísimas) y pueden llegar al triple en reincidencia (\emph{verificar} contra el texto en LeyChile). Las empresas de menor tamaño
+    tienen amonestación escrita en lugar de multa durante los primeros 12 meses.
+  \item \textbf{R38 arts. 21 y 57.} Aplican reglas propias de datos personales al sistema de asistencia sin perjuicio de la Ley 19.628.
+\end{itemize}
+
+\subsection{Inventario de datos personales que tocan las aplicaciones}
+
+{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{2.8cm}}
+\caption{Inventario de datos, ubicación, base de licitud y conservación.}\label{tab:inventario}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{Dato} & \textbf{Dónde reside} & \textbf{Base de licitud (según la política)} & \textbf{Quién puede leerlo} & \textbf{Conservación} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{Dato} & \textbf{Dónde reside} & \textbf{Base de licitud (según la política)} & \textbf{Quién puede leerlo} & \textbf{Conservación} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Nombre, RUN, correo personal, cargo, lugar, jornada pactada, modalidad & Servidor (alta desde \texttt{admin-client}) & Obligación legal del empleador (art. 33 del Código del Trabajo; R38) & Servidor, empleador, DT; el trabajador ve los suyos & Relación laboral más plazos legales; datos adicionales 90 a 120 días tras el término \\
+Marcas de asistencia y correcciones & Servidor; copia en \texttt{offline.db} del equipo del trabajador, sin cifrar (SEC-21) & Obligación legal & Servidor, empleador, DT, trabajador & 5 años (R38 arts. 22.1 y 58 l); copia local 5 años \\
+Ubicación al marcar (si se pactó por escrito) & Servidor y diario local & Consentimiento escrito (R38 art. 57.1) & Servidor, empleador, DT & 5 años (R38 art. 53 f) \\
+PIN & Solo un verificador Argon2id en el llavero del SO del trabajador; nunca viaja & Identificación (R38 art. 7) & Nadie; el servicio verifica localmente & Hasta desvincular el equipo \\
+Identificador y nombre del equipo, sistema operativo, versión de la app & Servidor & Ejecución del servicio & Servidor, empleador & Mientras el equipo esté vinculado \\
+Aceptaciones de términos y decisiones de consentimiento (versión, hash, fecha, IP) & Servidor & Obligación legal o interés legítimo & Servidor, empleador; el trabajador ve las suyas (\texttt{ConsentHistory.tsx}) & Relación laboral más 5 años \\
+Telemetría aceptada (categorías elegidas) & Cifrada en el equipo con la llave pública del administrador; el servidor solo guarda texto cifrado & Consentimiento granular y revocable; el empleador debe validar la base con su asesor & Solo el administrador con su llave privada & Definida por el empleador; cola local máx. 7 días \\
+Datos de la cuenta del administrador y de facturación & Servidor y llavero del SO del administrador (tokens) & Contrato & Servidor & Plazos tributarios \\
+\end{longtable}
+}
+
+\subsection{Principios de tratamiento y controles del producto}
+
+{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}p{3.4cm}}
+\caption{Principios de protección de datos y su control técnico.}\label{tab:principios}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{Principio} & \textbf{Regla del producto} & \textbf{Implementación y evidencia} & \textbf{Estado} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{Principio} & \textbf{Regla del producto} & \textbf{Implementación y evidencia} & \textbf{Estado} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Finalidad y minimización & DP-01: de las pulsaciones solo se cuentan; DP-02: solo el FQDN de red; DP-03: solo metadatos de archivos en carpetas designadas & Contadores atómicos sin códigos de tecla (\texttt{agent/\allowbreak{}core/\allowbreak{}collectors/\allowbreak{}keystroke\_\allowbreak{}counter.rs}), \texttt{test\_\allowbreak{}sanitize\_\allowbreak{}fqdn}; metadatos de archivos en \texttt{collectors/\allowbreak{}files.rs}. La categoría de sistema recoge el título de la ventana en primer plano, que puede contener información personal. & Cumple (cliente); título de ventana: riesgo (R-DP-03) \\
+Consentimiento libre, específico e informado & DP-08: casillas desmarcadas; DP-11: subconjunto granular; DP-07: el agente solo recolecta lo aceptado en el equipo & \texttt{test\_\allowbreak{}default\_\allowbreak{}consent\_\allowbreak{}is\_\allowbreak{}all\_\allowbreak{}false}, \texttt{test\_\allowbreak{}consent\_\allowbreak{}accept\_\allowbreak{}subset\_\allowbreak{}sends\_\allowbreak{}granular\_\allowbreak{}body\_\allowbreak{}and\_\allowbreak{}persists\_\allowbreak{}intersection}, \texttt{test\_\allowbreak{}consent\_\allowbreak{}selection\_\allowbreak{}never\_\allowbreak{}includes\_\allowbreak{}unrequested\_\allowbreak{}categories}. & Cumple (cliente); validez del consentimiento en la relación laboral: riesgo (R-DP-01) \\
+Revocación sencilla & DP-10: retiro en 2 clics; DP-09: se purga la cola y el búfer antes de enviar & \texttt{test\_\allowbreak{}withdraw\_\allowbreak{}purges\_\allowbreak{}queue\_\allowbreak{}and\_\allowbreak{}buffer\_\allowbreak{}before\_\allowbreak{}patch}, \texttt{test\_\allowbreak{}offline\_\allowbreak{}withdrawal\_\allowbreak{}sets\_\allowbreak{}pending\_\allowbreak{}and\_\allowbreak{}clears\_\allowbreak{}queue}, \texttt{test\_\allowbreak{}pending\_\allowbreak{}withdrawal\_\allowbreak{}offline\_\allowbreak{}then\_\allowbreak{}lifecycle\_\allowbreak{}sync\_\allowbreak{}clears\_\allowbreak{}it}. & Cumple (cliente) \\
+Transparencia & LEG-01: texto íntegro de los términos y la política; LEG-02: \texttt{manifest\_\allowbreak{}hash} de lo mostrado con cada decisión; aceptación con \texttt{\{documento, versión, hash\}} & \texttt{agent/\allowbreak{}legal.rs}; \texttt{test\_\allowbreak{}legal\_\allowbreak{}embedded\_\allowbreak{}documents\_\allowbreak{}have\_\allowbreak{}version\_\allowbreak{}and\_\allowbreak{}hash}; \texttt{test\_\allowbreak{}attendance\_\allowbreak{}accept\_\allowbreak{}terms\_\allowbreak{}sends\_\allowbreak{}embedded\_\allowbreak{}document\_\allowbreak{}and\_\allowbreak{}stores\_\allowbreak{}version}. & Cumple (cliente) \\
+Seguridad del tratamiento & Cifrado de extremo a extremo de la telemetría (SEC-01); secretos en el llavero del SO (SEC-04, SEC-05); el PIN nunca se envía (SEC-19) & Ver Informe de Seguridad. & Cumple (cliente) \\
+Derechos del titular & LEG-03: copia y eliminación desde la app en cualquier momento & \texttt{POST /\allowbreak{}workers/\allowbreak{}me/\allowbreak{}data-request} y \texttt{POST /\allowbreak{}workers/\allowbreak{}me/\allowbreak{}data-deletion}; \texttt{win/\allowbreak{}views/\allowbreak{}MyDataView.tsx}. La telemetría se entrega cifrada porque el proveedor no tiene la llave. & Cumple (cliente); ejecución: Servidor \\
+Limitación del plazo de conservación & Cola de telemetría local máx. 7 días, 100 MB, cuarentena a los 10 reintentos; diario de marcas local 5 años & \texttt{test\_\allowbreak{}retention\_\allowbreak{}policy\_\allowbreak{}purges\_\allowbreak{}old\_\allowbreak{}records}, \texttt{test\_\allowbreak{}payload\_\allowbreak{}size\_\allowbreak{}limit\_\allowbreak{}and\_\allowbreak{}quarantine}. Anonimización de marcas de más de 5 años: decisión pendiente del dueño. & Parcial \\
+Encargado y subencargados & El proveedor trata datos por cuenta del empleador; lista de subencargados (hosting, correo, pagos) & La lista figura como \texttt{[LISTA A COMPLETAR]} en la política de privacidad. & Brecha documental \\
+Notificación de brechas & La política promete notificar al empleador y, cuando corresponda, a la autoridad y a los afectados & No hay procedimiento operativo en este repositorio. Ver Informe de Seguridad (respuesta a incidentes). & Brecha \\
+\end{longtable}
+}
+
+\subsection{Telemetría y relación laboral}
+El marco interno advierte que, en la relación laboral, el consentimiento puede no considerarse libre
+(\texttt{legal/\allowbreak{}marco-legal-cl.md} §4). El diseño reduce el riesgo con medidas verificables: el trabajador elige un
+subconjunto, la telemetría nunca condiciona la asistencia ni las condiciones de trabajo (términos del empleador §4,
+ítem 8) y el retiro es inmediato. Estas medidas no sustituyen el análisis jurídico de la base de licitud, y la Ley 21.719
+(artículos sobre geolocalización, decisiones automatizadas y perfilamiento; \emph{verificar}) puede imponer exigencias
+adicionales a la telemetría de ubicación y a las capturas de pantalla. Ambas categorías están marcadas como
+\emph{pendientes de revisión legal} (\texttt{marco-legal-cl.md} §6) y la de capturas está bloqueada para
+trabajadores remotos o híbridos.
+
+%% ====================================================================
+\section{Ciberseguridad: Ley 21.663}
+
+\subsection{Qué establece y a quién alcanza}
+La Ley 21.663, publicada el 2024-04-08, crea la Agencia Nacional de Ciberseguridad (ANCI) y obliga a las instituciones que
+prestan \emph{servicios esenciales} y a los \emph{operadores de importancia vital} (OIV) a gestionar riesgos y reportar
+incidentes con efecto significativo al CSIRT Nacional. Su artículo 9 (reporte de incidentes), el régimen de sanciones y las
+normas sobre calificación de OIV entraron en vigor el 2025-03-01 (decreto con fuerza de ley N° 1-21.663 y Decreto
+Supremo N° 295 de 2024, según el estudio Carey, 2025-03-03). Las fuentes secundarias consultadas describen un reporte
+en tres etapas: alerta temprana dentro de las 3 horas, informe a las 72 horas e informe final a los 15 días
+(\emph{verificar} en el texto oficial y en la taxonomía de la ANCI antes de usar estas cifras en un procedimiento).
+
+\subsection{Aplicabilidad al producto}
+La ley no impone deberes a toda empresa de software. Que el proveedor o alguno de sus clientes sea servicio esencial u
+OIV es una calificación que hace la ANCI. Este informe no la puede concluir. Se recomienda a los clientes empleadores
+con esa calificación revisar sus contratos con el proveedor, porque la ley les exige gestionar el riesgo de sus
+proveedores. Independiente de la aplicabilidad directa, los controles técnicos del Informe de Seguridad corresponden a las
+buenas prácticas que la ley espera (gestión de accesos, cifrado, trazabilidad, respuesta a incidentes).
+
+\subsection{Estado del producto frente a las prácticas esperadas}
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{p{4.2cm} X l}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Práctica} & \textbf{Estado en este repositorio} & \textbf{Estado} \\
+\midrule
+Cifrado en tránsito & TLS por \texttt{reqwest} con \texttt{rustls}; las compilaciones \texttt{release} exigen \texttt{https:/\allowbreak{}/\allowbreak{}} (SEC-10). & Cumple \\
+Cifrado de secretos en reposo & Llavero del SO, Argon2id y AES-256-GCM (SEC-04, SEC-12). & Cumple \\
+Gestión de vulnerabilidades de dependencias & No hay revisión automática de avisos de seguridad en CI (ver Informe de Seguridad). & Brecha \\
+Respuesta a incidentes y reporte a la ANCI & Sin procedimiento documentado en el repositorio. & Brecha \\
+Trazabilidad y auditoría & El servidor audita accesos (\texttt{VAULT\_\allowbreak{}BACKUP\_\allowbreak{}ACCESSED}); los clientes no guardan bitácora de auditoría propia. & Servidor \\
+\bottomrule
+\end{tabularx}
+\caption{Prácticas de ciberseguridad frente a la Ley 21.663.}
+\label{tab:ley21663}
+\end{table}
+
+%% ====================================================================
+\section{Firma electrónica y aceptación de documentos (Ley 19.799)}
+
+Las aplicaciones registran la aceptación electrónica de los términos con la tupla \texttt{\{documento, versión, hash\}} donde el
+hash es el SHA-256 del texto exacto en UTF-8 (\texttt{crypto/\allowbreak{}legal.rs::document\_\allowbreak{}hash}), el servidor agrega fecha, hora, IP y versión
+de la aplicación, y el administrador y el trabajador se autentican con credenciales personales. La Ley 19.799 reconoce validez
+a los documentos electrónicos y distingue la firma electrónica simple de la avanzada (\emph{verificar} artículos). Se anotan tres
+puntos para el abogado:
+\begin{enumerate}
+  \item La aceptación mediante un botón es una firma electrónica \emph{simple}. Sirve como evidencia, pero su valor probatorio depende de lo
+    que el empleador pueda acreditar sobre la identidad del aceptante.
+  \item La R38 art. 57.1 exige consentimiento \emph{por escrito} en el contrato o en un anexo para datos como la ubicación al marcar.
+    La aceptación en la app no reemplaza ese anexo.
+  \item La R38 art. 7 f dice que los cambios de clave no requieren anexo, pero sí un correo automático con el resultado, la fecha y la hora.
+    El cliente reporta el evento y el servidor envía el correo.
+\end{enumerate}
+
+%% ====================================================================
+\section{Documentos legales del producto}\label{sec:textos}
+
+Los tres textos viven en \texttt{docs/\allowbreak{}md/\allowbreak{}legal/\allowbreak{}}, se incrustan en tiempo de compilación (\texttt{include\_\allowbreak{}str!} en Rust) y las
+aplicaciones los muestran completos (LEG-04). La versión es la línea \texttt{**Versión:**} del archivo y el hash es el SHA-256 del
+archivo exacto.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{p{3.6cm} l p{2.7cm} X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Documento} & \textbf{Versión} & \textbf{Marcadores pendientes} & \textbf{SHA-256 al 2026-12-01 (commit \texttt{a1921a8})} \\
+\midrule
+\texttt{terminos-trabajador.md} & 2026-10-11 & 7 apariciones (7 distintos) & \texttt{da095a64c9b3665e\allowbreak{}59ef81188dc05d55\allowbreak{}1efa708a07a0a71a\allowbreak{}2ac688a89afe070c} \\
+\texttt{terminos-empleador.md} & 2026-10-11 & 10 apariciones (9 distintos) & \texttt{2e248b1709c89dd1\allowbreak{}75b58a0ef3f21a64\allowbreak{}aeb40c26330d0b76\allowbreak{}707a7ad72699a9e4} \\
+\texttt{politica-privacidad.md} & 2026-10-11 & 6 apariciones (5 distintos) & \texttt{ff98ef2f1327ea32\allowbreak{}0505364c944f7e47\allowbreak{}8f2d89bdbb594287\allowbreak{}3c0c755e678f443c} \\
+\bottomrule
+\end{tabularx}
+\caption{Estado de los textos legales. Los marcadores se contaron con una expresión regular propia; la regla que decide el rechazo del build es \texttt{find\_\allowbreak{}placeholders} (LEG-06).}
+\label{tab:textos}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Estado de los textos:} los tres dicen \emph{borrador pendiente de revisión legal}. Faltan la razón social, el RUT,
+    el domicilio y el correo de contacto del proveedor, las URL del portal y de verificación, la ciudad de jurisdicción, el límite de
+    responsabilidad, el plazo de aviso de cambios y la lista de subencargados.
+  \item \textbf{Puerta de calidad:} \texttt{worker-client/\allowbreak{}service/\allowbreak{}build.rs} y \texttt{admin-client/\allowbreak{}src-tauri/\allowbreak{}build.rs} abortan una compilación
+    \texttt{release} si encuentran un marcador (LEG-06). Las pruebas \texttt{test\_\allowbreak{}legal\_\allowbreak{}build\_\allowbreak{}rs\_\allowbreak{}placeholder\_\allowbreak{}rule\_\allowbreak{}matches\_\allowbreak{}crypto\_\allowbreak{}core\_\allowbreak{}on\_\allowbreak{}real\_\allowbreak{}files}
+    y \texttt{test\_\allowbreak{}build\_\allowbreak{}rs\_\allowbreak{}placeholder\_\allowbreak{}logic\_\allowbreak{}matches\_\allowbreak{}crypto\_\allowbreak{}core} comprueban que la regla del \texttt{build.rs} coincide con la de \texttt{crypto/\allowbreak{}legal.rs}.
+  \item \textbf{Aviso de no autorización:} el párrafo marcado \texttt{[MIENTRAS NO EXISTA AUTORIZACIÓN:]} está en los términos del
+    trabajador (§3.8) y del empleador (§3) y debe mantenerse hasta que exista el Ordinario de la DT (LEG-07).
+  \item \textbf{Cualquier edición cambia el hash} y exige subir la versión (\texttt{legal/\allowbreak{}README.md}). Este informe no editó los textos.
+\end{itemize}
+
+\subsection{Verificación de consistencia entre textos y software}
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{p{4.8cm} X l}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Afirmación del texto legal} & \textbf{Comprobación contra el código} & \textbf{Resultado} \\
+\midrule
+Todas las casillas de telemetría parten desmarcadas (términos del trabajador §4) & \texttt{ConsentSettings::default()} es todo falso (DP-08); \texttt{test\_\allowbreak{}default\_\allowbreak{}consent\_\allowbreak{}is\_\allowbreak{}all\_\allowbreak{}false}. & Coincide \\
+El retiro de consentimiento toma dos clics (§4) & Botón en \texttt{TelemetryView.tsx} y acción en la bandeja (DP-10). Número de clics no probado automáticamente. & Coincide (sin prueba automática) \\
+Cerrar la ventana no detiene el servicio (§6) & PROC-01; el icono permanece en la bandeja. & Coincide \\
+\emph{"Salir"} desde la bandeja detiene el servicio y no se podrá marcar desde ese equipo (§6) & Salida con confirmación de un solo uso (\texttt{test\_\allowbreak{}quit\_\allowbreak{}tray\_\allowbreak{}request\_\allowbreak{}confirmed\_\allowbreak{}once\_\allowbreak{}by\_\allowbreak{}window} en \texttt{agent/\allowbreak{}ipc\_\allowbreak{}server.rs}). & Coincide \\
+El PIN se guarda solo en el equipo y no viaja al servidor (§3.2) & Verificador Argon2id en el llavero; el cliente solo informa eventos (SEC-19). & Coincide \\
+Cada cambio de PIN llega por correo (§3.2) & El cliente informa el evento; el correo lo envía el servidor. & Servidor \\
+Si te opones a una corrección en 48 horas, se mantiene la original (§3.4) & Regla del servidor; el cliente envía la respuesta. & Servidor \\
+Aviso a los 30 minutos si no marcas (§3.5) & Aviso local del agente y correo del servidor. & Coincide; correo: Servidor \\
+La ubicación se registra solo al marcar (§3.7) & Una sola lectura (ATT-08). Hoy no hay backend de geolocalización (AGENT-15). & Coincide, con la limitación declarada \\
+Largo del PIN & Los términos no mencionan el largo; el README raíz dice 4 dígitos. El código exige 6 a 8 (\texttt{crypto/\allowbreak{}pin.rs}). & Discrepancia en README \\
+\bottomrule
+\end{tabularx}
+\caption{Coherencia entre las afirmaciones de los textos legales y el comportamiento verificado.}
+\label{tab:consistencia}
+\end{table}
+
+%% ====================================================================
+\section{Matriz de cumplimiento transversal}
+
+La Tabla~\ref{tab:matriz} asocia cada regla interna (\texttt{constraints.md}) con la norma que la origina, su estado y
+la evidencia principal.
+
+{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{3.5cm}}
+\caption{Matriz de cumplimiento: reglas internas, normas de origen y evidencia.}\label{tab:matriz}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{Regla} & \textbf{Resumen} & \textbf{Norma de origen} & \textbf{Estado} & \textbf{Evidencia} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{Regla} & \textbf{Resumen} & \textbf{Norma de origen} & \textbf{Estado} & \textbf{Evidencia} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+ATT-01 & Marca solo por acto deliberado (botón y PIN) & R38 arts. 35, 36 a, 41 d & Cumple (cliente) & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}background\_\allowbreak{}tasks\_\allowbreak{}never\_\allowbreak{}post\_\allowbreak{}a\_\allowbreak{}mark} \\
+ATT-02 & Marcar nunca se bloquea & R38 arts. 38, 53 c, 58 k & Cumple (cliente); riesgo en aceptación inicial & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}never\_\allowbreak{}depends\_\allowbreak{}on\_\allowbreak{}run\_\allowbreak{}mode} \\
+ATT-03 & Hora del servidor y hash encadenado inmutable & R38 arts. 8, 11, 14 & Cumple (cliente) & \texttt{crypto/\allowbreak{}attendance.rs}, vector compartido \\
+ATT-04 & Cola de marcas sin conexión & R38 art. 10 & Cumple (cliente) & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}offline\_\allowbreak{}then\_\allowbreak{}reconnect\_\allowbreak{}confirms\_\allowbreak{}with\_\allowbreak{}offline\_\allowbreak{}flag} \\
+ATT-05 & Correcciones solo por el procedimiento de 48 horas & R38 arts. 39 a 41 & Cumple (cliente); regla definitiva: Servidor & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}corrections\_\allowbreak{}list\_\allowbreak{}accept\_\allowbreak{}oppose\_\allowbreak{}and\_\allowbreak{}409} \\
+ATT-06 & Acceso del trabajador a todo su historial (5 años) & R38 art. 22.1 & Cumple (cliente) & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}offline\_\allowbreak{}reads\_\allowbreak{}come\_\allowbreak{}from\_\allowbreak{}local\_\allowbreak{}journal} \\
+ATT-07 & Asistencia y telemetría independientes & R38 arts. 55, 56 & Cumple (cliente) & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}never\_\allowbreak{}depends\_\allowbreak{}on\_\allowbreak{}run\_\allowbreak{}mode} \\
+ATT-08 & Ubicación solo al marcar, opcional & R38 arts. 53, 57.1 & Parcial (sin backend de ubicación) & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}location\_\allowbreak{}read\_\allowbreak{}once\_\allowbreak{}only\_\allowbreak{}when\_\allowbreak{}schedule\_\allowbreak{}asks} \\
+ATT-09 & Cálculos del servidor al segundo & R38 art. 44 & Servidor & \texttt{adm/\allowbreak{}commands/\allowbreak{}reports.rs} \\
+ATT-10 & No se altera ni se confía en el reloj del equipo & R38 arts. 11, 36 b & Cumple (cliente) & \texttt{agent/\allowbreak{}attendance/\allowbreak{}service.rs} \\
+ATT-11 & Máximo semanal con fechas (44, 42, 40 horas); advertencia sin bloqueo & Ley 21.561; R38 art. 45.2 & Cumple (cliente) & \texttt{admin-client/\allowbreak{}test/\allowbreak{}schedule.test.mjs} \\
+ATT-12 & Excluidos del art. 22 del Código del Trabajo no usan asistencia & Código del Trabajo art. 22 & Cumple (cliente) & \texttt{test\_\allowbreak{}attendance\_\allowbreak{}exempt\_\allowbreak{}and\_\allowbreak{}unlinked\_\allowbreak{}and\_\allowbreak{}no\_\allowbreak{}pin} \\
+DP-01 a DP-05 & Minimización de telemetría & Ley 19.628 (finalidad); R38 arts. 55, 56 & Cumple (cliente) & Pruebas de los colectores \\
+DP-06, DP-07 & Solo se recolecta con consentimiento en el equipo & Ley 19.628; R38 art. 56 & Cumple (cliente) & \texttt{test\_\allowbreak{}scheduler\_\allowbreak{}stops\_\allowbreak{}all\_\allowbreak{}collectors\_\allowbreak{}on\_\allowbreak{}pause\_\allowbreak{}withdraw\_\allowbreak{}revoke} \\
+DP-08, DP-11 & Casillas desmarcadas y consentimiento granular & Ley 19.628; Ley 21.719 (consentimiento específico) & Cumple (cliente) & \texttt{test\_\allowbreak{}default\_\allowbreak{}consent\_\allowbreak{}is\_\allowbreak{}all\_\allowbreak{}false} \\
+DP-09, DP-10 & Purga al retirar; retiro en 2 clics & Ley 19.628; Ley 21.719 (revocación) & Cumple (cliente) & \texttt{test\_\allowbreak{}withdraw\_\allowbreak{}purges\_\allowbreak{}queue\_\allowbreak{}and\_\allowbreak{}buffer\_\allowbreak{}before\_\allowbreak{}patch} \\
+DP-12 & Sin telemetría en la desconexión & Código del Trabajo art. 152 quáter J; Ley 21.220 & Cumple (cliente) & \texttt{test\_\allowbreak{}gate\_\allowbreak{}v3\_\allowbreak{}disconnection\_\allowbreak{}screenshots\_\allowbreak{}and\_\allowbreak{}location\_\allowbreak{}cause} \\
+LEG-01, LEG-02 & Consentimiento con texto íntegro y \texttt{manifest\_\allowbreak{}hash} & Ley 19.628; R38 art. 57.2 & Cumple (cliente) & \texttt{test\_\allowbreak{}consent\_\allowbreak{}offer\_\allowbreak{}from\_\allowbreak{}worker\_\allowbreak{}self\_\allowbreak{}matches\_\allowbreak{}admin\_\allowbreak{}manifest} \\
+LEG-03 & Copia y eliminación desde la app & Ley 19.628; R38 art. 57.3 & Cumple (cliente); ejecución: Servidor & \texttt{agent/\allowbreak{}ipc\_\allowbreak{}server.rs} \\
+LEG-04 a LEG-06 & Textos únicos, con versión y hash; sin marcadores en \texttt{release} & Ley 19.799; buenas prácticas de evidencia & Cumple (cliente); textos con marcadores & \texttt{test\_\allowbreak{}legal\_\allowbreak{}embedded\_\allowbreak{}documents\_\allowbreak{}have\_\allowbreak{}version\_\allowbreak{}and\_\allowbreak{}hash} \\
+LEG-07 & No afirmar autorización de la DT & R38 arts. 3, 58 b & Cumple (cliente) & Párrafo fijo en términos y consola \\
+PROC-01 a PROC-04 & Servicio y ventana; bandeja siempre visible; ventana sin secretos & Principios de transparencia y minimización (Ley 19.628); R38 art. 56 & Cumple (cliente) & \texttt{test\_\allowbreak{}ipc\_\allowbreak{}handshake\_\allowbreak{}timeout}; informe de seguridad \\
+\end{longtable}
+}
+
+%% ====================================================================
+\section{Brechas y riesgos}\label{sec:brechas}
+
+Cada brecha o riesgo lleva un identificador. La severidad usa la escala \emph{alta} (bloquea el uso comercial o expone a sanción),
+\emph{media} (limita una función o requiere decisión) y \emph{baja} (mejora documental).
+
+{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{1.4cm}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.3cm}}
+\caption{Brechas y riesgos legales.}\label{tab:brechas}\\
+\toprule
+\rowcolor{raysacrow}
+\textbf{ID} & \textbf{Descripción} & \textbf{Severidad} & \textbf{Responsable} & \textbf{Acción propuesta} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{raysacrow}
+\textbf{ID} & \textbf{Descripción} & \textbf{Severidad} & \textbf{Responsable} & \textbf{Acción propuesta} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+R-LEG-01 & Sin autorización ni certificación de la DT (R38 arts. 3, 64 a 69). Usar el producto como único sistema es una infracción del empleador (art. 58 b). & Alta & Dueño del producto & Decidir el inicio de la certificación con una empresa independiente; mantener el aviso fijo (LEG-07). \\
+R-LEG-02 & Textos legales en estado de borrador con marcadores sin completar (23 apariciones en total). & Alta & Dueño; abogado & Completar los datos del proveedor, revisar los tres textos y subir la versión. El build \texttt{release} no pasa hasta entonces (LEG-06). \\
+R-LEG-03 & La aceptación de términos antes de la primera marca (LEG-05, \texttt{test\_\allowbreak{}attendance\_\allowbreak{}mark\_\allowbreak{}before\_\allowbreak{}terms\_\allowbreak{}is\_\allowbreak{}refused\_\allowbreak{}without\_\allowbreak{}creating\_\allowbreak{}it}) podría leerse como un bloqueo de la marca (R38 arts. 38 y 58 k). Lo mismo para marcar sin PIN. & Media & Abogado laboralista & Validar la interpretación. Alternativa: permitir marcar y registrar la aceptación después. Cambiaría ATT-02 y LEG-05; requiere decisión del dueño. \\
+R-LEG-04 & Sin backend de geolocalización del SO: la ubicación al marcar (art. 53) no se ofrece y la certificación de geolocalización (art. 65 e) no sería aprobable. & Media & Equipo agente & Implementar el backend por plataforma y la prueba de precisión, o declarar la función como no soportada en la documentación comercial. \\
+R-LEG-05 & Ubicación continua de telemetría para trabajadores \texttt{FIELD} y capturas de pantalla: legalidad pendiente (R38 arts. 53 e, 55 a, 56; Ley 21.719). & Media & Abogado & Revisión legal antes de ofrecerlas comercialmente. Mantener la categoría de ubicación deshabilitada por defecto. \\
+R-LEG-06 & Ley 21.719 vigente desde 2027-10-15 (Ley 21.855). Preparación pendiente: registro de actividades de tratamiento, evaluación de impacto, contrato de encargo, procedimiento de brechas. & Media & Dueño; abogado & Plan de adecuación con fecha; actualizar \texttt{marco-legal-cl.md} §4 (tarea DOCSYNC). \\
+R-LEG-07 & Datos de asistencia residen en el servidor en texto claro por mandato de la R38; el diario local \texttt{offline.db} tampoco se cifra (SEC-21). & Baja & Equipo agente & Mantener la justificación en los términos; evaluar permisos de archivo restrictivos para \texttt{offline.db} (ver Informe de Seguridad). \\
+R-LEG-08 & Obligaciones delegadas al servidor sin verificación posible desde este repositorio: correos de comprobante y alertas, portal de fiscalización, auditoría de accesos de la DT, reportes, disponibilidad y respaldos (R38 arts. 12 a 17, 20, 22 a 28, 45). & Alta & Equipo \texttt{telemetry-api} y \texttt{telemetry-web} & Repetir este análisis en esos repositorios. Pruebas con servidor real aún pendientes (\texttt{live-api} opcional; \texttt{implementation-status.md} §5, punto 9). \\
+R-LEG-09 & Destrucción de datos 90 a 120 días tras el término de la relación (art. 57.4): el servidor solo purga correo y causa de ubicación tras 90 días. Las marcas de más de 5 años no se anonimizan ni se eliminan (decisión pendiente). & Media & Dueño; equipo API & Decidir la política de retención de marcas y confirmar el borrado en el servidor. \\
+R-LEG-10 & Lista de subencargados sin completar (\texttt{[LISTA A COMPLETAR]}). & Media & Dueño & Completar en la política de privacidad y el contrato de encargo. \\
+R-LEG-11 & Procedimiento de notificación de brechas a la Agencia y a afectados no definido en el repositorio. & Media & Dueño; equipo de seguridad & Redactar el procedimiento (ver Informe de Seguridad, sección de respuesta a incidentes). \\
+R-LEG-12 & Hash del art. 8: se calcula con SHA-256 estándar sobre una forma canónica JSON. El texto del art. 8 rechaza códigos \emph{concatenando atributos sin aplicar funciones nativas}. & Baja & Certificador & Presentar la forma canónica y el vector de prueba; interpretación a confirmar por la certificadora. \\
+R-LEG-13 & Idioma: título de ventana del administrador y algunos mensajes técnicos en inglés (R38 art. 5). & Baja & Equipo admin & Traducir el título y revisar mensajes visibles. \\
+R-DP-01 & Validez del consentimiento de telemetría en una relación de subordinación. & Alta & Abogado & Dictamen sobre base de licitud (consentimiento o interés legítimo) antes de ofrecer telemetría. \\
+R-DP-03 & La categoría de sistema recolecta el título de la ventana en primer plano, que puede contener datos personales (por ejemplo asunto de un correo o nombre de un documento). & Media & Equipo agente; abogado & Evaluar minimización (por ejemplo, solo nombre de la aplicación) y reflejarlo en la descripción que ve el trabajador. \\
+\end{longtable}
+}
+
+\subsection{Discrepancias de documentación detectadas}\label{sec:discrepancias}
+Al contrastar documentos con el código se encontraron diferencias que deben corregirse en una tarea de sincronización
+(\emph{DOCSYNC}). No se corrigieron aquí porque quedan fuera del alcance de HDOC-03.
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{p{4.0cm} p{4.6cm} X}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Documento} & \textbf{Dice} & \textbf{El código o la fuente oficial dicen} \\
+\midrule
+\texttt{README.md} (características, flujos); \texttt{informe-tecnico.tex} & PIN de 4 dígitos (README) y de 4 a 8 dígitos (informe técnico) & 6 a 8 dígitos (\texttt{crypto/\allowbreak{}pin.rs}, SEC-20). \\
+\texttt{README.md} & Hash \texttt{SHA-256(prev\_\allowbreak{}hash || worker\_\allowbreak{}id || timestamp || type || pin\_\allowbreak{}hash)}, y que el PIN entra al hash & Hash sobre el prefijo \texttt{telemetry-mark-v1\textbackslash 0} y 13 campos canónicos; el PIN no interviene (\texttt{crypto/\allowbreak{}attendance.rs}). \\
+\texttt{README.md} (§7) y \texttt{informe-tecnico.tex} & \emph{Seis reportes} emitidos desde la consola & Cinco endpoints; el sexto es un correo diario del servidor (\texttt{adm/\allowbreak{}commands/\allowbreak{}reports.rs}). \\
+\texttt{README.md}, \texttt{informe-tecnico.tex} & Numeración de reglas distinta de \texttt{constraints.md}: ATT-01 como ``asistencia nunca bloqueada'' (README); LEG-04 como ``conservación 5 años'' y ATT-06 como regla de no perjuicio (informe técnico) & \texttt{constraints.md}: ATT-01 es la marca deliberada, ATT-02 el no bloqueo, ATT-06 el acceso del trabajador a su historial, LEG-04 los textos legales únicos. \\
+\texttt{legal/\allowbreak{}marco-legal-cl.md} §4 & Ley 21.719 vigente desde 2026-12-01 & Ley 21.855: 2027-10-15. \\
+\texttt{README.md} (\emph{Qué es y para quién}, características) & Comprobantes con \emph{firma criptográfica inmutable} y garantía de \emph{no repudio} & La marca lleva un hash SHA-256 encadenado, sin firma digital del servidor ni sello de tiempo de un tercero (\texttt{crypto/\allowbreak{}attendance.rs}; ver Informe de Seguridad, B-13). \\
+\texttt{.env.example} & \texttt{ADMIN\_\allowbreak{}AUTO\_\allowbreak{}LOCK\_\allowbreak{}MINUTES=5} & Ningún código lee esa variable; el tiempo de auto-bloqueo se configura en la interfaz (5, 10, 15 o 30 minutos). \\
+\texttt{README.md} & \texttt{unsafe} prohibido en producción & Existen cuatro bloques \texttt{unsafe} en llamadas de FFI del servicio (uno en \texttt{ui/\allowbreak{}tray.rs} y tres en \texttt{core/\allowbreak{}collectors/\allowbreak{}idle\_\allowbreak{}time.rs}); detalle en el Informe de Seguridad. \\
+\bottomrule
+\end{tabularx}
+\caption{Diferencias entre documentación y fuentes verificadas.}
+\label{tab:discrepancias}
+\end{table}
+
+%% ====================================================================
+\section{Recomendaciones priorizadas}
+
+\begin{enumerate}
+  \item \textbf{Decidir la certificación y autorización ante la DT} (R-LEG-01). Es el requisito para que un empleador pueda usar el producto
+    como sistema único.
+  \item \textbf{Completar y hacer revisar los textos legales} (R-LEG-02, R-LEG-10) y subir su versión. Solo entonces una compilación
+    \texttt{release} será posible.
+  \item \textbf{Pedir un dictamen sobre la base de licitud de la telemetría} y sobre las categorías de ubicación, capturas y título de
+    ventana (R-DP-01, R-DP-03, R-LEG-05).
+  \item \textbf{Validar con un abogado laboralista la aceptación de términos previa a la primera marca} (R-LEG-03).
+  \item \textbf{Repetir este análisis en \texttt{telemetry-api} y \texttt{telemetry-web}} para las obligaciones delegadas (R-LEG-08),
+    porque concentran los comprobantes por correo, el portal de fiscalización, la auditoría de accesos, los reportes y la disponibilidad.
+  \item \textbf{Armar el plan de adecuación a la Ley 21.719} con fecha límite 2027-10-15 (R-LEG-06) y el procedimiento de brechas
+    (R-LEG-11).
+  \item \textbf{Resolver la política de retención de marcas} de más de 5 años (R-LEG-09).
+  \item \textbf{Ejecutar una tarea DOCSYNC} para corregir las discrepancias de la Tabla~\ref{tab:discrepancias}.
+\end{enumerate}
+
+%% ====================================================================
+\section{Evidencia de verificación}\label{sec:evidencia}
+
+Resultados de la verificación del 2026-12-01 (rama \texttt{dev/hdoc-03}): \texttt{cargo test --workspace} con 434 pruebas aprobadas (\texttt{telemetry-crypto-core} 52, \texttt{agent} 162,
+\texttt{agent-ipc} 25, \texttt{agent-ui-core} 15, \texttt{admin-client-core} 180); 134 pruebas de la interfaz del administrador y 47 de la del trabajador. El detalle está en el reporte de la tarea \texttt{tasks/hdoc/task-03-legal-seguridad.md}. Las pruebas citadas en las matrices se ejecutan con:
+\begin{lstlisting}[language={}]
+cargo test --workspace
+cd admin-client && npm test
+cd worker-client && npm test
+\end{lstlisting}
+Las pruebas contra un servidor real (\texttt{--features live-api}, \texttt{TELEMETRY\_\allowbreak{}LIVE\_\allowbreak{}API\_\allowbreak{}URL}) son opcionales y no corren en
+CI. Por eso los comportamientos del servidor se consideran no verificados en este informe.
+
+%% ====================================================================
+\section{Glosario}
+
+\begin{glosario}
+  \termino{ANCI}{Agencia Nacional de Ciberseguridad, creada por la Ley 21.663; recibe reportes de incidentes y califica operadores de importancia vital.}
+  \termino{Agencia de Protección de Datos Personales}{Autoridad que creará la Ley 21.719; fiscalizará y sancionará el tratamiento de datos personales.}
+  \termino{Autorización}{Acto de la Dirección del Trabajo (Ordinario del Departamento Jurídico) que aprueba un sistema electrónico de registro de asistencia (R38 art. 3 a).}
+  \termino{Certificación}{Informe técnico de una empresa independiente que concluye que el sistema cumple la R38 (R38 art. 3 b).}
+  \termino{Encargado}{Quien trata datos por cuenta del responsable. En este producto, el proveedor.}
+  \termino{Hash encadenado}{Resumen SHA-256 de cada marca que incluye el de la marca anterior del mismo trabajador.}
+  \termino{OIV}{Operador de importancia vital, calificado por la ANCI según la Ley 21.663.}
+  \termino{Prestador}{En la R38, la empresa que provee el sistema electrónico de asistencia.}
+  \termino{R38}{Resolución Exenta N° 38 de 2024 de la Dirección del Trabajo.}
+  \termino{Responsable}{Quien decide los fines y medios del tratamiento. Aquí, el empleador.}
+  \termino{UTM}{Unidad Tributaria Mensual, unidad de reajuste usada en las multas.}
+\end{glosario}
+
+%% ====================================================================
+\section{Referencias}\label{sec:referencias}
+
+\begin{enumerate}
+  \item Dirección del Trabajo. Resolución Exenta N° 38, de 2024-04-26. Diario Oficial N° 43.846, 2024-05-09, CVE 2489163.
+    \texttt{https:/\allowbreak{}/\allowbreak{}www.diariooficial.interior.gob.cl/\allowbreak{}publicaciones/\allowbreak{}2024/\allowbreak{}05/\allowbreak{}09/\allowbreak{}43846/\allowbreak{}01/\allowbreak{}2489163.pdf}. Leída completa el 2026-12-01.
+  \item \texttt{docs/\allowbreak{}md/\allowbreak{}legal/\allowbreak{}marco-legal-cl.md}, \texttt{terminos-trabajador.md}, \texttt{terminos-empleador.md},
+    \texttt{politica-privacidad.md} y \texttt{README.md} del repositorio (versión 2026-10-11).
+  \item \texttt{.ai-context/\allowbreak{}constraints.md}, \texttt{domain.md}, \texttt{security-model.md}, \texttt{api-contract.md},
+    \texttt{implementation-status.md} y \texttt{handoff.md} del repositorio.
+  \item Biblioteca del Congreso Nacional. Ley 21.855, publicada el 2026-11-23 (modifica la Ley 21.719).
+    \texttt{https:/\allowbreak{}/\allowbreak{}www.bcn.cl/\allowbreak{}leychile/\allowbreak{}navegar?idLey=21855}. Resumen consultado el 2026-12-01.
+  \item Garrigues; Carey; Varela Abogados; ATM Chile. Notas sobre la Ley 21.855 y la nueva fecha de vigencia de la Ley 21.719
+    (2026-11-19 al 2026-11-24). Consultadas el 2026-12-01. Fuentes secundarias para las multas y la composición de la Agencia.
+  \item Carey. Entrada en vigencia de disposiciones clave de la Ley Marco de Ciberseguridad (2025-03-03).
+    \texttt{https:/\allowbreak{}/\allowbreak{}www.carey.cl}. Consultado el 2026-12-01.
+  \item Agencia Nacional de Ciberseguridad. \texttt{https:/\allowbreak{}/\allowbreak{}anci.gob.cl}. Consultado el 2026-12-01. Las cifras de reporte (3 horas, 72 horas,
+    15 días) provienen de un sitio de gestión de riesgos y están marcadas \emph{verificar}.
+  \item Código del Trabajo (arts. 5, 10, 22, 28, 31, 32, 33, 34, 152 quáter J y 154 bis); Ley 21.561; Ley 21.220; Ley 19.628; Ley 19.799.
+    Citados sin lectura del texto vigente salvo lo transcrito por la R38.
+\end{enumerate}
+
+\end{document}
