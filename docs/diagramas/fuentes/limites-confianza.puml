@@ -1,0 +1,59 @@
+@startuml limites-confianza
+!include ../../plantilla/estilo.puml
+title Límites de confianza y flujos de datos — BlindMetrics Apps (modelo de amenazas STRIDE)
+
+left to right direction
+
+actor "Trabajador" as trabajador
+actor "Administrador" as admin
+
+package "TB1 — Equipo del trabajador (sesión del usuario del SO)" as tb1 {
+  rectangle "agent-ui (WebView)\nCSP script-src 'self'\nsin tokens ni llaves (PROC-03)" as ui
+  rectangle "agent (servicio)\ntray, motor de asistencia,\ncolectores, cliente HTTPS" as svc
+  database "offline.db (SQLite WAL)\nmarcas en claro (SEC-21)\nsobres cifrados (7 días)" as db
+  database "Llavero del SO\nTelemetryWorker:\ntokens, pin_verifier, llave fijada" as kw
+  rectangle "IPC local\nsocket Unix 0700 / pipe Windows\ntoken de sesión 0600 (SEC-18)" as ipc
+}
+
+package "TB2 — Equipo del administrador" as tb2 {
+  rectangle "admin-client (WebView)\nCSP script-src 'self'\nsin tokens ni llaves" as aui
+  rectangle "admin-client-core (Rust)\ncliente API, descifrado rayon,\nbóveda .tkb" as acore
+  database "Llavero del SO\nTelemetryAdminVault:\nK_admin_priv, refresh token" as akw
+  file "Archivo .tkb (0600)\nArgon2id + AES-256-GCM" as tkb
+}
+
+cloud "TB3 — Internet (TLS)" as tb3 {
+  rectangle "telemetry-api\n[repo hermano]\nasistencia en claro (hash encadenado)\ntelemetría solo cifrada" as api
+  rectangle "telemetry-web\n[repo hermano]\nverificación y fiscalización" as web
+  rectangle "Google Identity\nOAuth 2.0 PKCE" as google
+}
+
+trabajador --> ui : S/R: botón + PIN
+ui --> ipc : T/E: solicitudes autenticadas
+ipc --> svc
+svc --> db : T/I: archivo sin cifrar\nprotegido por el SO
+svc --> kw : I/E: secretos
+svc --> api : S/T/R/I\nmarcas, sobres cifrados
+
+admin --> aui
+aui --> acore : comandos Tauri
+acore --> akw
+acore --> tkb : exportación explícita
+acore --> api : S/T/I/D\nHTTPS + JWT
+acore ..> google : PKCE, loopback 127.0.0.1
+acore ..> web : abre navegador\n(URL validada, SEC-17)
+
+note bottom of api
+  Servidor no confiable para telemetría
+  (cifrado de extremo a extremo hacia K_admin_pub fijada).
+  Confiable por diseño para asistencia
+  (obligación legal R38 arts. 12, 17, 22).
+end note
+
+legend right
+  S suplantación · T manipulación · R repudio
+  I divulgación · D denegación · E elevación
+  Cada letra marca la categoría STRIDE
+  dominante del flujo (ver informe de seguridad).
+endlegend
+@enduml
