@@ -1,6 +1,6 @@
 # TASK-PORT-01 — Regla de portabilidad: lo chileno poco acoplado + auditoría de modularidad
 
-**Estado:** ⬜ pendiente · **Prioridad:** P1 · **Modelo:** código (auditoría + docs; sin refactor)
+**Estado:** ✅ terminada · **Prioridad:** P1 · **Modelo:** código (auditoría + docs; sin refactor)
 
 ## Contexto (decisión del dueño, 2026-12-01)
 El producto debe poder llevarse a otro país o adaptarse a cambios legales **sin reescribir todo**. No se busca
@@ -46,4 +46,35 @@ previsión (Previred/AFP/Isapre), identificación (RUT), feriados, textos legale
 - Verificación de AGENTS.md en verde.
 
 ## Reporte
-_(lo completa el implementador)_
+- **Resumen:** Se incorporaron las reglas de portabilidad `PORT-01..PORT-04` en `.ai-context/constraints.md` (con la distinción núcleo portable vs. capa del país) y su referencia en los no negociables de `AGENTS.md`. Se ejecutó una auditoría verificable del código de producción de todo el workspace (`telemetry-crypto-core`, `worker-client`, `admin-client`), documentada en `docs/md/portabilidad-auditoria.md` junto con los valores legales escritos a fuego y los principales hallazgos de modularidad/duplicación. Finalmente se creó el plan incremental `PORT-02..PORT-07` en `tasks/port/` y se registró en `tasks/README.md`, sin modificar código de producción ni tests.
+- **Archivos:**
+  - `.ai-context/constraints.md` (sección `Portability (PORT)` con `PORT-01..PORT-04`)
+  - `AGENTS.md` (línea `Portability & code quality (PORT-*)` en §3)
+  - `docs/md/portabilidad-auditoria.md` (auditoría de conceptos chilenos, valores legales `PORT-03`, hallazgos de modularidad/duplicación y cambios mínimos S/M)
+  - `tasks/port/task-02-identificador-nacional-jurisdiccion-cl.md`
+  - `tasks/port/task-03-parametros-legales-y-reglas-cl.md`
+  - `tasks/port/task-04-regiones-abreviaturas-y-catalogos-r38.md`
+  - `tasks/port/task-05-textos-legales-y-build-por-jurisdiccion.md`
+  - `tasks/port/task-06-descomposicion-modulos-grandes.md`
+  - `tasks/port/task-07-modularidad-worker-y-formularios.md`
+  - `tasks/README.md` (estado `PORT-01` ✅ y listado de `PORT-02..PORT-07`)
+  - `tasks/port/task-01-portabilidad-jurisdiccion.md` (estado y reporte)
+- **Comandos:**
+  - `cargo fmt --all --check` ✅ limpio (código 0)
+  - `cargo clippy --workspace --all-targets -- -D warnings` ✅ cero advertencias (código 0)
+  - `cargo test --workspace` ✅ 434 pruebas pasadas, 0 fallidas, 0 ignoradas:
+    - `admin-client-core`: 180 pasadas
+    - `agent` (`telemetry-agent`): 161 unitarias + 1 integración (`cli.rs`) = 162 pasadas
+    - `agent-ipc`: 17 unitarias + 8 integración (`ipc_tests.rs`) = 25 pasadas
+    - `agent-ui-core`: 15 pasadas
+    - `telemetry-crypto-core`: 52 pasadas
+  - `cd worker-client && npm test` ✅ 47 pasadas, 0 fallidas (sin tocar `worker-client`)
+  - `cd admin-client && npm ci && npm run build && npm test`: no ejecutado por regla §9 (`admin-client` no fue tocado y el worktree no tenía `node_modules`; una prueba rápida sin `npm ci` corrió 123/125 en verde y falló solo en `csp.test.mjs` por ausencia de `dist/` y en `telemetry-health.test.mjs` por importar `react` desde `src/lib/`, confirmando el hallazgo de modularidad de la auditoría).
+  - `bash docs/build-docs.sh --check` ✅ 12/12 diagramas PlantUML y 4/4 informes `.tex` (PDF + DOCX) compilados y al día
+  - `bash docs/check-drift.sh develop-AGENTS HEAD` ✅ `OK: documentación al día respecto de develop-AGEN..HEAD`
+- **Decisiones:**
+  - Se excluyeron `#[cfg(test)]`, `*_tests.rs`, `live_api_tests.rs` y `test/*.test.mjs` de los conteos de dispersión en `docs/md/portabilidad-auditoria.md` para reflejar únicamente el acoplamiento real en código de producción.
+  - Se dividió el plan de ejecución en 6 tareas pequeñas (`PORT-02` a `PORT-07`, esfuerzo S/M) priorizando primero los conceptos más repartidos/duplicados (RUT/RUN → parámetros legales y TZ → catálogos/regiones/abreviaturas → textos legales/build → descomposición de monolitos), preservando el contrato HTTP v3 y el vector criptográfico `attendance-mark-v1.json`.
+  - Se registró que `PORT-04` ya se cumple por diseño en `blindmetrics-apps` porque las apps desktop solo consumen `telemetry-api` (sin clientes directos a instituciones chilenas ni APIs aparte por país).
+- **Pendientes / bloqueos:** Ninguno.
+- **Desviaciones del contrato:** Ninguna.
