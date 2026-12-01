@@ -28,3 +28,8 @@ worker-client/src-tauri/binaries/
 docs/informes/**/*.pdf
 docs/informes/**/*.docx
 
+
+# StrykerJS (TASK-QA-01): informes y sandbox temporales; el resumen versionado vive en docs/md/mutation-baseline.md
+**/.stryker-tmp/
+/admin-client/reports/
+/worker-client/reports/
