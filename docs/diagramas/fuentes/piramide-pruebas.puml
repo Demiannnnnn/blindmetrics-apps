@@ -1,0 +1,13 @@
+@startuml piramide-pruebas
+!include ../../plantilla/estilo.puml
+title Capas de prueba del repositorio (cantidades de la ejecución del 2026-12-01)
+
+rectangle "Contra el servidor real (opcional, no corre en CI)\nfeature live-api: 2 pruebas de contrato (admin-client-core y agent)\nrequiere TELEMETRY_LIVE_API_URL" as L4
+rectangle "Pruebas de interfaz y de configuración estática (node --test)\nadmin-client 134 · worker-client 47 = 181\nincluye CSP, flujos de GitHub Actions y reglas de dominio en TypeScript" as L3
+rectangle "Integración Rust (carpeta tests/ y servidores wiremock)\nagent 1 (CLI) · agent-ipc 8 (IPC real por socket)\nHTTP contra wiremock dentro de las pruebas de cada crate" as L2
+rectangle "Unitarias Rust en el módulo (#[cfg(test)])\ntelemetry-crypto-core 52 · agent-ipc 17 · agent 161\nagent-ui-core 15 · admin-client-core 180 = 425" as L1
+
+L4 -[hidden]down-> L3
+L3 -[hidden]down-> L2
+L2 -[hidden]down-> L1
+@enduml

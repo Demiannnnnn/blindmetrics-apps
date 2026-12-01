@@ -1,0 +1,43 @@
+@startuml pantallas-trabajador
+!include ../../plantilla/estilo.puml
+title Flujo de pantallas: aplicación del trabajador (worker-client)
+
+[*] --> Conexion
+state "Conexión con el servicio\n(ServiceUnavailableView si falla)" as Conexion
+Conexion --> E1 : servicio disponible
+state "E1 Vincular este computador\n(código o contenido del QR)" as E1
+state "E2 Código de seguridad\n(Coinciden / No coinciden)" as E2
+state "E3 Alerta de manipulación" as E3
+state "U Equipo desvinculado" as U
+state "T1 Términos y privacidad\n(lectura completa)" as T1
+state "P1 Crear PIN\n(6 a 8 dígitos)" as P1
+state "A Asistencia\n(inicio y botón de marca)" as A
+state "M Confirmar marca con PIN\n+ comprobante" as M
+state "Registros\n(días, marcas, correcciones)" as R
+state "Telemetría\n(opcional)" as TL
+state "C1 Solicitud de telemetría\n(casillas desmarcadas)" as C1
+state "Mis datos\n(copia, supresión, historial)" as D
+state "Ajustes\n(PIN, términos, diagnóstico, desvincular)" as S
+
+E1 --> E2 : código ingresado a mano
+E1 --> T1 : QR verificado
+E2 --> T1 : Coinciden
+E2 --> E3 : No coinciden
+E3 --> E1
+T1 --> P1 : He leído y acepto
+P1 --> A : PIN guardado
+A --> M : Marcar
+M --> A : Cerrar
+A --> R
+A --> TL
+A --> D
+A --> S
+TL --> C1 : solicitud pendiente
+C1 --> TL : Aceptar selección / Rechazar todo
+S --> E1 : Desvincular este equipo
+U --> E1 : revocado por el empleador
+note right of A
+  La marca nunca se bloquea por
+  telemetría, suscripción ni conexión (ATT-02).
+end note
+@enduml

@@ -17,7 +17,7 @@ worker-client/service/*	docs/informes/informe-tecnico/,docs/informes/informe-seg
 worker-client/src-tauri/*	docs/informes/informe-tecnico/,docs/diagramas/fuentes/componentes.puml,docs/md/worker-app-spec.md,README.md
 
 # Interfaz de usuario del trabajador (React, marcaje deliberado, PIN, comprobante, jornada)
-worker-client/src/*	docs/informes/manual-usuario/,docs/informes/informe-tecnico/,docs/diagramas/fuentes/casos-de-uso.puml,docs/diagramas/fuentes/secuencia-marcado-asistencia.puml,docs/diagramas/fuentes/flujo-correccion-asistencia.puml,docs/md/worker-app-spec.md,docs/md/legal/terminos-trabajador.md,README.md
+worker-client/src/*	docs/informes/manual-usuario/,docs/diagramas/fuentes/pantallas-trabajador.puml,docs/informes/informe-tecnico/,docs/diagramas/fuentes/casos-de-uso.puml,docs/diagramas/fuentes/secuencia-marcado-asistencia.puml,docs/diagramas/fuentes/flujo-correccion-asistencia.puml,docs/md/worker-app-spec.md,docs/md/legal/terminos-trabajador.md,README.md
 
 # Backend de administración (cliente API v3, autenticación, descifrado rayon, bóveda .tkb, reportes)
 admin-client/src-tauri/src/api*	docs/informes/informe-tecnico/,docs/informes/informe-seguridad/,.ai-context/api-contract.md,.ai-context/architecture.md,README.md
@@ -26,10 +26,10 @@ admin-client/src-tauri/src/vault*	docs/informes/informe-tecnico/,docs/informes/i
 admin-client/src-tauri/*	docs/informes/informe-tecnico/,docs/informes/informe-seguridad/,docs/diagramas/fuentes/componentes.puml,docs/diagramas/fuentes/secuencia-enrolamiento-trabajador.puml,.ai-context/architecture.md,docs/md/admin-app-spec.md,README.md
 
 # Interfaz de usuario de administración (React, consola asistencia, tablero en vivo, trabajadores, reportes)
-admin-client/src/*	docs/informes/manual-usuario/,docs/informes/informe-tecnico/,docs/diagramas/fuentes/casos-de-uso.puml,docs/diagramas/fuentes/secuencia-enrolamiento-trabajador.puml,docs/diagramas/fuentes/flujo-correccion-asistencia.puml,docs/md/admin-app-spec.md,docs/md/legal/terminos-empleador.md,README.md
+admin-client/src/*	docs/informes/manual-usuario/,docs/diagramas/fuentes/pantallas-administrador.puml,docs/informes/informe-tecnico/,docs/diagramas/fuentes/casos-de-uso.puml,docs/diagramas/fuentes/secuencia-enrolamiento-trabajador.puml,docs/diagramas/fuentes/flujo-correccion-asistencia.puml,docs/md/admin-app-spec.md,docs/md/legal/terminos-empleador.md,README.md
 
 # CI/CD y automatización de compilación y empaquetado
-.github/workflows/*	docs/informes/documento-despliegue/,docs/informes/informe-pruebas/,docs/diagramas/fuentes/despliegue.puml,README.md
+.github/workflows/*	docs/informes/documento-despliegue/,docs/informes/informe-pruebas/,docs/diagramas/fuentes/despliegue.puml,docs/diagramas/fuentes/flujo-liberacion.puml,README.md
 
 # Configuración de workspace y dependencias
 Cargo.toml	docs/informes/informe-tecnico/,README.md
