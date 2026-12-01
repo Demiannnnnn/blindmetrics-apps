@@ -112,3 +112,14 @@ Every rule has an ID. Cite it in code review, commits and tests (`// DP-01`). A 
 | **LEG-05** | Worker: the worker terms must be accepted before the first mark and before any telemetry; a later version shows a non-blocking banner (attendance keeps working, ATT-02) but blocks new telemetry decisions until read. Admin: the employer terms must be accepted before using the console (attendance reports read-only remain reachable, BILL-04). |
 | **LEG-06** | A `release` build fails if a legal text still contains a `[` placeholder of `docs/md/legal/README.md`. |
 | **LEG-07** | No UI, text or document claims the system is authorized or certified by the Dirección del Trabajo until an authorization Ordinario exists; the fixed notice of `marco-legal-cl.md` §7 is shown in the admin app and in the worker terms. |
+
+## Portability (PORT) — owner decision 2026-12-01
+
+The **core** (telemetry collection/encryption/analytics, attendance state machine, PIN verification, offline queues, sessions, key vault) is country-neutral and reused as-is. The **country layer** isolates everything that varies by jurisdiction (national ID, tax/labour authorities, legal limits, regions, holidays, legal texts). Porting to another country = same core + another country layer.
+
+| ID | Rule |
+|:---|:-----|
+| **PORT-01** | Every country-specific concept (e.g. Chilean RUT/RUN, SII, DT/Resolución 38, Previred, AFP/Isapre/Fonasa, holidays, UF/UTM, legal texts, DTE, administrative regions) lives in **one single module** per crate/package (e.g. `jurisdiction/cl/`; a separate crate only when it arises naturally) rather than spread across the codebase. |
+| **PORT-02** | The rest of the codebase consumes country-specific behaviour through a **simple, neutral type or interface** (e.g. `NationalId`, `LabourRules`, `TaxAuthority`, `HolidayCalendar`), without leaking country-specific details into core logic. |
+| **PORT-03** | Legal values (rates, caps, deadlines, retention periods, working-hour limits, official code tables) live in **one central, easy-to-change place** (config or dated table with effective dates when applicable) — never duplicated or hardcoded across files. |
+| **PORT-04** | Integrations with local institutions are isolated as standalone clients (like `sii-sdk`); **no separate services or APIs per country**. |
