@@ -259,3 +259,9 @@ secundario del trabajador, portal de fiscalización).
 | [HDOC-03](hdoc/task-03-legal-seguridad.md) | Informe legal e informe de seguridad | HDOC-01 | ⬜ |
 | [HDOC-04](hdoc/task-04-despliegue-pruebas-usuario.md) | Despliegue/integración, pruebas y manual de usuario | HDOC-01 | ⬜ |
 | [QA-01](qa/task-01-mutation-testing.md) | Pruebas de mutación (cargo-mutants) y tests honestos | DOCOPS-01 | ⬜ |
+
+## Portabilidad a otros países (regla PORT, dueño 2026-12-01)
+
+| ID | Tarea | Depende de | Estado |
+|:--|:--|:--|:--|
+| [PORT-01](port/task-01-portabilidad-jurisdiccion.md) | Regla PORT en el repo + auditoría de lo chileno y de la modularidad + plan PORT-02.. | — | ⬜ |
