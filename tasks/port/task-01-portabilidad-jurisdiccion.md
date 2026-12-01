@@ -1,45 +1,43 @@
-# TASK-PORT-01 — Regla de portabilidad: aislar lo chileno y auditar la modularidad
+# TASK-PORT-01 — Regla de portabilidad: lo chileno poco acoplado + auditoría de modularidad
 
-**Estado:** ⬜ pendiente · **Prioridad:** P1 · **Modelo:** código (auditoría + docs; sin refactor grande)
+**Estado:** ⬜ pendiente · **Prioridad:** P1 · **Modelo:** código (auditoría + docs; sin refactor)
 
 ## Contexto (decisión del dueño, 2026-12-01)
-El producto debe poder llevarse a otro país sin reescribir el núcleo. Todo lo ligado a leyes o instituciones
-chilenas (SII, DT/Resolución 38, Previred, AFP/Isapre/Fonasa, RUT, feriados, UF/UTM, textos legales, formatos
-DTE, Código del Trabajo) debe vivir en un **paquete de jurisdicción** detrás de interfaces neutrales del núcleo
-(puertos y adaptadores). Además el código debe ser modular, legible y sin duplicación.
+El producto debe poder llevarse a otro país o adaptarse a cambios legales **sin reescribir todo**. No se busca
+una modularización perfecta ni servicios aparte, sino **bajo acoplamiento**: que cambiar algo chileno (p. ej.
+RUT → DNI, otra autoridad tributaria, otros feriados) sea tocar **un módulo**, no todo el proyecto. Además el
+código debe ser modular, legible y sin duplicación.
 
 ## Qué hacer
 1. **Agregar la regla al repo** (sin tocar código de producción):
-   - `.ai-context/constraints.md`: nuevas reglas `PORT-01..PORT-05`:
-     - PORT-01 el núcleo de dominio no importa ni nombra instituciones/leyes chilenas;
-     - PORT-02 lo chileno vive en `jurisdiction-cl` (crate/paquete) o `jurisdiction/cl/` (módulo), implementando
-       interfaces (traits/interfaces) definidas por el núcleo;
-     - PORT-03 parámetros legales (tasas, topes, plazos, artículos, montos) como datos versionados con fecha de
-       vigencia, no constantes en el código;
-     - PORT-04 integraciones con instituciones = adaptadores/clientes aislados (como `sii-sdk`), nunca llamadas
-       desde el dominio;
-     - PORT-05 la jurisdicción se elige por configuración/organización (país), no con condicionales repartidos.
+   - `.ai-context/constraints.md`, reglas `PORT-01..PORT-04`:
+     - PORT-01 cada concepto chileno (RUT, SII, DT/Resolución 38, Previred, AFP/Isapre/Fonasa, feriados,
+       UF/UTM, textos legales, DTE) se concentra en **un solo módulo** (p. ej. `jurisdiction/cl/` dentro del
+       mismo crate/paquete; crate aparte solo si sale natural);
+     - PORT-02 el resto del código lo usa vía un tipo o interfaz simple y neutral (p. ej. `NationalId`,
+       `TaxAuthority`, `HolidayCalendar`), no repartiendo el detalle chileno;
+     - PORT-03 valores legales (tasas, topes, plazos, montos) en un lugar central y fácil de cambiar
+       (config/tabla con vigencia cuando aplique), no repetidos ni escritos a fuego;
+     - PORT-04 integraciones con instituciones como clientes aislados (como `sii-sdk`); sin servicios/APIs
+       aparte por país.
    - `AGENTS.md`: una línea en los no negociables que remita a PORT-* y a la calidad base (modular, legible).
-2. **Auditoría** → `docs/md/portabilidad-auditoria.md`:
-   - Inventario de cada punto donde el código depende de Chile (archivo:línea o módulo, qué institución/ley,
-     si está en el núcleo o ya aislado), y de constantes legales escritas en el código.
-   - Puntos de baja modularidad/legibilidad relevantes (módulos gigantes, duplicación, acoplamiento).
-   - Propuesta de interfaces del núcleo (nombres neutrales, p. ej. `TaxAuthority`, `PayrollStatutoryRules`,
-     `LaborInspectorate`, `NationalId`, `HolidayCalendar`) y de la estructura del paquete `jurisdiction-cl`.
-3. **Plan por etapas** en la misma auditoría: lista ordenada de tareas `PORT-02..` (cada una pequeña, con
-   tests existentes como red de seguridad; primero lo de mayor riesgo/beneficio). Crear los archivos de esas
-   tareas en `tasks/port/` con Estado ⬜ y agregarlas a `tasks/README.md`.
-4. Si la arquitectura del repo cambia en el plan, reflejarlo en `.ai-context/architecture.md` (estado objetivo,
-   marcado como "objetivo") y en el diagrama de componentes `.puml` si existe.
+2. **Auditoría** → `docs/md/portabilidad-auditoria.md`, corta y práctica:
+   - Dónde está hoy cada concepto chileno (archivo/módulo) y **qué tan repartido** está (p. ej. "el RUT se
+     valida en 14 archivos"), y valores legales escritos a fuego.
+   - Puntos de baja modularidad/legibilidad relevantes (módulos gigantes, duplicación, acoplamiento fuerte).
+   - Para cada punto: el cambio **mínimo** que lo deja en un solo lugar, y esfuerzo estimado (S/M/L).
+3. **Plan por etapas**: tareas pequeñas `PORT-02..` ordenadas por beneficio/esfuerzo (primero lo que más se
+   repite, p. ej. RUT), cada una con los tests existentes como red de seguridad. Crear sus archivos en
+   `tasks/port/` con Estado ⬜ y listarlas en `tasks/README.md`. No proponer reescrituras grandes.
 
 ## Fuera de alcance
-- No mover código de producción en esta tarea (eso es PORT-02..). No cambiar ni borrar tests.
+- No mover código de producción en esta tarea. No cambiar ni borrar tests. No proponer microservicios.
 
 ## Criterios de aceptación
-- `constraints.md` con PORT-01..05 y `AGENTS.md` actualizado.
-- `docs/md/portabilidad-auditoria.md` con inventario real (rutas verificables), interfaces propuestas y plan.
+- `constraints.md` con PORT-01..04 y `AGENTS.md` actualizado.
+- `docs/md/portabilidad-auditoria.md` con rutas reales verificables y cambios mínimos propuestos.
 - Tareas `tasks/port/task-0N-*.md` creadas y listadas en `tasks/README.md`.
-- Verificación de AGENTS.md en verde (no se tocó código, pero se corre igual).
+- Verificación de AGENTS.md en verde.
 
 ## Reporte
 _(lo completa el implementador)_

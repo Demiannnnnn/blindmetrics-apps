@@ -264,4 +264,4 @@ secundario del trabajador, portal de fiscalización).
 
 | ID | Tarea | Depende de | Estado |
 |:--|:--|:--|:--|
-| [PORT-01](port/task-01-portabilidad-jurisdiccion.md) | Regla PORT en el repo + auditoría de lo chileno y de la modularidad + plan PORT-02.. | — | ⬜ |
+| [PORT-01](port/task-01-portabilidad-jurisdiccion.md) | Regla PORT (lo chileno poco acoplado) + auditoría de modularidad + plan PORT-02.. | — | ⬜ |
