@@ -63,6 +63,9 @@ conservative option that satisfies `.ai-context/` and report it under "Decisione
 - **Refresh is single-flight**; `DEVICE_REVOKED` never triggers a refresh (SEC-14).
 - **No fake data in production paths** (PLAT-02). Unimplemented ⇒ "unsupported".
 - **No `unwrap`/`expect`/`panic!` outside tests** — release builds abort on panic.
+- **Portability & code quality (PORT-*):** isolate country-specific logic (RUT, DT/R38, regions,
+  legal limits/texts) in a single module behind neutral interfaces (`PORT-01..04`); keep code
+  modular, readable and free of duplication.
 - **Documentation maintenance:** every task that changes behaviour, API, data model or deployment updates the affected `.puml` diagrams in `docs/diagramas/fuentes/` and reports in `docs/informes/`, and runs `docs/build-docs.sh`. `docs/` contains no `.md` outside `docs/md/` (`.ai-context/docs-standard.md` §6).
 
 ## 4. Scope — do ONLY your task

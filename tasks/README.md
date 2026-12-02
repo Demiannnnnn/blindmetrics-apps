@@ -264,4 +264,10 @@ secundario del trabajador, portal de fiscalización).
 
 | ID | Tarea | Depende de | Estado |
 |:--|:--|:--|:--|
-| [PORT-01](port/task-01-portabilidad-jurisdiccion.md) | Regla PORT (lo chileno poco acoplado) + auditoría de modularidad + plan PORT-02.. | — | ⬜ |
+| [PORT-01](port/task-01-portabilidad-jurisdiccion.md) | Regla PORT (lo chileno poco acoplado) + auditoría de modularidad + plan PORT-02.. | — | ✅ |
+| [PORT-02](port/task-02-identificador-nacional-jurisdiccion-cl.md) | Aislar RUT/RUN en `jurisdiction/cl` detrás de `NationalId` (Rust + TS) y desacoplar `pin.rs` | PORT-01 | ⬜ |
+| [PORT-03](port/task-03-parametros-legales-y-reglas-cl.md) | Centralizar parámetros legales chilenos (`PORT-03`), `America/Santiago`, `es-CL` y formato de fecha único | PORT-01 | ⬜ |
+| [PORT-04](port/task-04-regiones-abreviaturas-y-catalogos-r38.md) | Unificar 16 regiones, 14 abreviaturas R38, menú de reportes y vocabulario laboral en `jurisdiction/cl` | PORT-03 | ⬜ |
+| [PORT-05](port/task-05-textos-legales-y-build-por-jurisdiccion.md) | Aislar textos legales y aviso `LEG-07` por jurisdicción + eliminar `build_support/placeholders.rs` | PORT-01 | ⬜ |
+| [PORT-06](port/task-06-descomposicion-modulos-grandes.md) | Descomponer monolitos de `admin-client` (`workers.rs`, `tauri-bridge.ts`, `telemetryHealth.ts`) | PORT-02, PORT-03 | ⬜ |
+| [PORT-07](port/task-07-modularidad-worker-y-formularios.md) | Modularizar `attendance/service.rs`, `EmployerProfile.tsx` y `WorkerDetailModal.tsx` | PORT-04 | ⬜ |
