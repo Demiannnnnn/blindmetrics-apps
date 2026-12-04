@@ -271,3 +271,12 @@ secundario del trabajador, portal de fiscalización).
 | [PORT-05](port/task-05-textos-legales-y-build-por-jurisdiccion.md) | Aislar textos legales y aviso `LEG-07` por jurisdicción + eliminar `build_support/placeholders.rs` | PORT-01 | ⬜ |
 | [PORT-06](port/task-06-descomposicion-modulos-grandes.md) | Descomponer monolitos de `admin-client` (`workers.rs`, `tauri-bridge.ts`, `telemetryHealth.ts`) | PORT-02, PORT-03 | ⬜ |
 | [PORT-07](port/task-07-modularidad-worker-y-formularios.md) | Modularizar `attendance/service.rs`, `EmployerProfile.tsx` y `WorkerDetailModal.tsx` | PORT-04 | ⬜ |
+
+
+## Ecosistema (decisiones del dueño 2026-12-04, `ecosistema-arquitectura`)
+
+Tareas derivadas de los ADR globales. Contexto completo en `ecosistema-arquitectura/adr/` y `tasks/README.md` §2.
+
+| ID | Tarea | Depende de | Prioridad | Estado |
+|:--|:--|:--|:--|:--|
+| [TV-01](eco/task-tv-01-vectores.md) | Vectores de prueba comunes (RUT/IVA) | — | P1 | ⬜ |
