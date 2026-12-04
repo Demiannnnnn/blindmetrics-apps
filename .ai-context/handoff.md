@@ -87,3 +87,10 @@ Integradas por Claude en `develop-AGENTS`: `dev/docops-01` + `dev/hdoc-02` (apil
 que AGENTS.md: la feature `live-api` exige una API viva (`TELEMETRY_LIVE_API_URL`).
 `dev/hdoc-03` de la sesión anterior no tenía trabajo propio. En curso (cadena agy en `../blindmetrics-apps-docs`,
 Gemini, esperando cuota de agy): HDOC-03 → HDOC-04.
+
+## 2026-12-04 — Decisiones del ecosistema
+
+- Visión global, contratos y ADR en el repo `ecosistema-arquitectura` (fuente de verdad de los contratos; las copias en `docs/` se sincronizan, no se editan aquí).
+- `rework-sistema-facturacion` se renombró a `gestion-comercial` (docs hechos; identificadores en código: REN-02/REN-03).
+- Tareas nuevas derivadas en `tasks/eco/` (ver `tasks/README.md`, sección Ecosistema).
+- Fase actual del dueño: núcleo de cada producto; legal, pruebas reales, interfaz y despliegue después.
