@@ -279,4 +279,5 @@ Tareas derivadas de los ADR globales. Contexto completo en `ecosistema-arquitect
 
 | ID | Tarea | Depende de | Prioridad | Estado |
 |:--|:--|:--|:--|:--|
-| [TV-01](eco/task-tv-01-vectores.md) | Vectores de prueba comunes (RUT/IVA) | — | P1 | ⬜ |
+| [TV-01](eco/task-tv-01-vectores.md) | Vectores de prueba comunes (RUT/IVA) | — | P1 | ↪ RUT cubierto por KIT-ADOPT-01 |
+| [KIT-ADOPT-01](eco/task-kit-adopt-01.md) | RUT/RUN de `telemetry-crypto-core` y `admin-client` desde `raysac-kit` (misma forma con puntos) | raysac-kit v0.1.0, blindmetrics-api KIT-ADOPT-01 | P2 | ⬜ |
