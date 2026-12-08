@@ -1,7 +1,7 @@
 //! Employer legal profile, workplaces, attendance settings, and incidents (TASK-ADMIN-13).
 //!
 //! Enforces:
-//! * RUT validation via `telemetry_crypto_core::rut` (mod 11, canonical format `76.123.456-7`).
+//! * Employer national ID validation via `telemetry_crypto_core::jurisdiction` (PORT-02).
 //! * Chilean regions: closed set of the 16 official regions.
 //! * Strict length bounds (PLAT-02: no fake data).
 //! * Exempt from subscription blocks for read (`employer_get`) (BILL-04).
@@ -9,6 +9,7 @@
 use crate::client::{get_api_client, AdminApiClient};
 use crate::commands::CommandError;
 use serde::{Deserialize, Serialize};
+use telemetry_crypto_core::jurisdiction::{Jurisdiction, NationalId};
 
 /// The 16 official administrative regions of Chile.
 pub const OFFICIAL_REGIONS: [&str; 16] = [
@@ -176,9 +177,10 @@ pub fn validate_employer_profile(form: &EmployerProfile) -> Result<EmployerProfi
             "La razón social o nombre debe tener entre 2 y 255 caracteres.",
         ));
     }
-    let parsed_rut = telemetry_crypto_core::rut::parse(&form.rut)
+    let parsed_id = Jurisdiction::active()
+        .parse_national_id(&form.rut)
         .map_err(|e| CommandError::validation(format!("RUT inválido: {e}")))?;
-    let canonical_rut = parsed_rut.format();
+    let canonical_rut = parsed_id.canonical_format();
     let validated_address = validate_address(&form.address)?;
 
     Ok(EmployerProfile {

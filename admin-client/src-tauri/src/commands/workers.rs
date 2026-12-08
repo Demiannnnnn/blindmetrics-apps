@@ -13,6 +13,7 @@ use subtle::ConstantTimeEq;
 use telemetry_crypto_core::enrollment::{
     manifest_commitment, safety_code, EnrollmentManifest, EnrollmentQr,
 };
+use telemetry_crypto_core::jurisdiction::{Jurisdiction, NationalId};
 use telemetry_crypto_core::{ConsentDescriptions, ConsentFlags};
 
 /// Work modality (`api-contract.md` §11). Closed set: unknown values fail to deserialize.
@@ -596,15 +597,16 @@ pub fn validate_consent_descriptions(
     Ok(())
 }
 
-/// RUN (RF-ADMIN-14-2): mod 11 through `telemetry_crypto_core::rut`; returns the canonical form.
+/// RUN (RF-ADMIN-14-2, PORT-02): validated through `telemetry_crypto_core::jurisdiction`; returns the canonical form.
 pub fn validate_run(raw: &str) -> Result<String, CommandError> {
     if raw.trim().is_empty() {
         return Err(CommandError::validation(
             "Se requiere el RUN del trabajador.",
         ));
     }
-    telemetry_crypto_core::rut::parse(raw)
-        .map(|r| r.format())
+    Jurisdiction::active()
+        .parse_national_id(raw)
+        .map(|id| id.canonical_format())
         .map_err(|e| CommandError::validation(format!("RUN inválido: {e}")))
 }
 
