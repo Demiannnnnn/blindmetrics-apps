@@ -5,7 +5,7 @@
 //! it is never transmitted to the server or stored in clear (SEC-19).
 
 use crate::error::CryptoError;
-use crate::rut::Rut;
+use crate::jurisdiction::{Jurisdiction, JurisdictionId, NationalId, NationalIdError};
 use argon2::{Algorithm, Argon2, Params, Version};
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine;
@@ -57,17 +57,44 @@ pub enum PinPolicyError {
     MatchesWorkerRun,
 }
 
-/// Validates that a proposed PIN adheres to the security policy (SEC-20).
+/// Internal fallback wrapper for raw unparsed ID digits when `validate_pin` receives
+/// a string that does not parse under the active jurisdiction.
+struct RawIdDigits(String);
+
+impl NationalId for RawIdDigits {
+    fn parse(input: &str) -> Result<Self, NationalIdError> {
+        let (before_hyphen, _) = input.split_once('-').unwrap_or((input, ""));
+        let clean: String = before_hyphen.chars().filter(char::is_ascii_digit).collect();
+        if clean.is_empty() {
+            return Err(NationalIdError::Empty);
+        }
+        Ok(Self(clean))
+    }
+
+    fn canonical_format(&self) -> String {
+        self.0.clone()
+    }
+
+    fn raw_digits(&self) -> String {
+        self.0.clone()
+    }
+}
+
+/// Validates that a proposed PIN adheres to the security policy (SEC-20, PORT-02),
+/// rejecting matches against any country-neutral [`NationalId`].
 ///
 /// Rules:
 /// - 6 to 8 ASCII digits.
 /// - Not all digits identical (e.g. `111111`).
 /// - Not a complete ascending or descending run (e.g. `123456`, `98765432`).
-/// - Not equal to worker RUN body digits, nor a prefix/suffix of 6+ digits of it.
+/// - Not equal to the national ID's raw digits, nor a prefix/suffix of 6+ digits of them.
 ///
 /// # Errors
 /// Returns [`PinPolicyError`] describing the violation.
-pub fn validate_pin(pin: &str, worker_run: Option<&str>) -> Result<(), PinPolicyError> {
+pub fn validate_pin_with_id<N: NationalId + ?Sized>(
+    pin: &str,
+    worker_id: Option<&N>,
+) -> Result<(), PinPolicyError> {
     if !pin.chars().all(|c| c.is_ascii_digit()) {
         return Err(PinPolicyError::NonDigits);
     }
@@ -94,29 +121,38 @@ pub fn validate_pin(pin: &str, worker_run: Option<&str>) -> Result<(), PinPolicy
         return Err(PinPolicyError::SequentialDigits);
     }
 
-    // Check against worker RUN
-    if let Some(run_str) = worker_run {
-        let body_digits = if let Ok(rut) = Rut::parse(run_str) {
-            rut.body_digits()
-        } else {
-            // Fallback: extract ASCII digits before hyphen or all digits
-            let (before_hyphen, _) = run_str.split_once('-').unwrap_or((run_str, ""));
-            let clean: String = before_hyphen
-                .chars()
-                .filter(|c| c.is_ascii_digit())
-                .collect();
-            clean
-        };
-
-        if !body_digits.is_empty() {
-            // Reject if equal, or if PIN is a prefix or suffix of 6+ digits of RUN body
-            if pin == body_digits || body_digits.starts_with(pin) || body_digits.ends_with(pin) {
-                return Err(PinPolicyError::MatchesWorkerRun);
-            }
+    // Check against worker national ID raw digits (PORT-02)
+    if let Some(id) = worker_id {
+        let id_digits = id.raw_digits();
+        if !id_digits.is_empty()
+            && (pin == id_digits || id_digits.starts_with(pin) || id_digits.ends_with(pin))
+        {
+            return Err(PinPolicyError::MatchesWorkerRun);
         }
     }
 
     Ok(())
+}
+
+/// Validates that a proposed PIN adheres to the security policy (SEC-20, PORT-02).
+///
+/// Parses `worker_run` through the active [`Jurisdiction`] when possible, falling back to
+/// raw ASCII digits before the first hyphen, and delegates to [`validate_pin_with_id`].
+///
+/// # Errors
+/// Returns [`PinPolicyError`] describing the violation.
+pub fn validate_pin(pin: &str, worker_run: Option<&str>) -> Result<(), PinPolicyError> {
+    match worker_run {
+        None => validate_pin_with_id::<JurisdictionId>(pin, None),
+        Some(raw_id) => {
+            if let Ok(parsed) = Jurisdiction::active().parse_national_id(raw_id) {
+                validate_pin_with_id(pin, Some(&parsed))
+            } else {
+                let fallback = RawIdDigits::parse(raw_id).ok();
+                validate_pin_with_id(pin, fallback.as_ref())
+            }
+        }
+    }
 }
 
 /// PHC-free JSON representation of the local PIN verifier stored in the OS keystore (SEC-19).
@@ -295,6 +331,65 @@ mod tests {
         // Allowed: does not match prefix/suffix
         assert!(validate_pin("482713", Some(worker_run_2)).is_ok());
         assert!(validate_pin("839201", Some(worker_run_2)).is_ok());
+    }
+
+    #[test]
+    fn test_pin_policy_with_generic_national_id_rejects_matches() {
+        struct GenericForeignId {
+            raw: String,
+        }
+
+        impl NationalId for GenericForeignId {
+            fn parse(input: &str) -> Result<Self, NationalIdError> {
+                let digits: String = input.chars().filter(char::is_ascii_digit).collect();
+                if digits.is_empty() {
+                    return Err(NationalIdError::Empty);
+                }
+                Ok(Self { raw: digits })
+            }
+
+            fn canonical_format(&self) -> String {
+                format!("DOC-{}", self.raw)
+            }
+
+            fn raw_digits(&self) -> String {
+                self.raw.clone()
+            }
+        }
+
+        let generic_id = GenericForeignId::parse("DOC-48291073").expect("valid generic id");
+
+        // Rejects exact match, 6-digit prefix, and 6-digit suffix against any NationalId
+        assert_eq!(
+            validate_pin_with_id("48291073", Some(&generic_id)).unwrap_err(),
+            PinPolicyError::MatchesWorkerRun
+        );
+        assert_eq!(
+            validate_pin_with_id("482910", Some(&generic_id)).unwrap_err(),
+            PinPolicyError::MatchesWorkerRun
+        );
+        assert_eq!(
+            validate_pin_with_id("291073", Some(&generic_id)).unwrap_err(),
+            PinPolicyError::MatchesWorkerRun
+        );
+
+        // Allows unrelated PINs and None
+        assert!(validate_pin_with_id("905174", Some(&generic_id)).is_ok());
+        assert!(validate_pin_with_id::<GenericForeignId>("482910", None).is_ok());
+
+        // Also works with a parsed active-jurisdiction ID
+        let cl_id = Jurisdiction::active()
+            .parse_national_id("76.123.456-0")
+            .expect("valid CL id");
+        assert_eq!(
+            validate_pin_with_id("761234", Some(&cl_id)).unwrap_err(),
+            PinPolicyError::MatchesWorkerRun
+        );
+        assert_eq!(
+            validate_pin_with_id("76123456", Some(&cl_id)).unwrap_err(),
+            PinPolicyError::MatchesWorkerRun
+        );
+        assert!(validate_pin_with_id("905174", Some(&cl_id)).is_ok());
     }
 
     #[test]

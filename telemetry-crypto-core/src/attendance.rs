@@ -4,7 +4,7 @@
 //! and cryptographic chain verification for Chilean labour compliance.
 
 use crate::error::CryptoError;
-use crate::rut::Rut;
+use crate::jurisdiction::Jurisdiction;
 use chrono::NaiveDateTime;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -98,11 +98,20 @@ pub fn is_canonical_uuid(id: &str) -> bool {
 }
 
 impl CanonicalMark {
-    /// Validates the canonical mark fields before hashing (RF-CRYPTO-04-3).
+    /// Validates the canonical mark fields before hashing using [`Jurisdiction::active`]
+    /// (RF-CRYPTO-04-3, PORT-02).
     ///
     /// # Errors
     /// Returns [`CryptoError::InvalidInput`] if any field fails structural or format validation.
     pub fn validate(&self) -> Result<(), CryptoError> {
+        self.validate_for(Jurisdiction::active())
+    }
+
+    /// Validates the canonical mark fields for the specified [`Jurisdiction`] (PORT-02).
+    ///
+    /// # Errors
+    /// Returns [`CryptoError::InvalidInput`] if any field fails structural or format validation.
+    pub fn validate_for(&self, jurisdiction: Jurisdiction) -> Result<(), CryptoError> {
         if self.v != 1 {
             return Err(CryptoError::InvalidInput(format!(
                 "Canonical mark version must be 1, got {}",
@@ -152,27 +161,14 @@ impl CanonicalMark {
             ));
         }
 
-        // Validate worker_run: canonical RUT format
-        let worker_rut = Rut::parse(&self.worker_run)
-            .map_err(|e| CryptoError::InvalidInput(format!("Invalid worker_run: {}", e)))?;
-        if worker_rut.format() != self.worker_run {
-            return Err(CryptoError::InvalidInput(format!(
-                "worker_run '{}' is not in canonical format '{}'",
-                self.worker_run,
-                worker_rut.format()
-            )));
-        }
+        // Validate worker_run and employer_rut via active jurisdiction NationalId (PORT-02)
+        jurisdiction
+            .validate_canonical_national_id(&self.worker_run)
+            .map_err(|e| CryptoError::InvalidInput(format!("Invalid worker_run: {e}")))?;
 
-        // Validate employer_rut: canonical RUT format
-        let employer_rut = Rut::parse(&self.employer_rut)
-            .map_err(|e| CryptoError::InvalidInput(format!("Invalid employer_rut: {}", e)))?;
-        if employer_rut.format() != self.employer_rut {
-            return Err(CryptoError::InvalidInput(format!(
-                "employer_rut '{}' is not in canonical format '{}'",
-                self.employer_rut,
-                employer_rut.format()
-            )));
-        }
+        jurisdiction
+            .validate_canonical_national_id(&self.employer_rut)
+            .map_err(|e| CryptoError::InvalidInput(format!("Invalid employer_rut: {e}")))?;
 
         // Validate location if present
         if let Some(loc) = &self.location {
@@ -547,5 +543,19 @@ mod tests {
             mark.workplace_id = Some("01927d3b-65e1-7000-8000-0000000000b1".to_string()); // valid Some
             assert!(mark.validate().is_ok());
         }
+    }
+
+    #[test]
+    fn test_attendance_validate_for_jurisdiction_rejects_non_canonical_employer_id() {
+        let doc: VectorDocument = serde_json::from_str(VECTOR_FILE).expect("valid vector json");
+        let mut mark = doc.vectors[0].mark.clone();
+
+        assert!(mark.validate_for(Jurisdiction::Cl).is_ok());
+
+        mark.employer_rut = "76123456-0".to_string();
+        assert!(matches!(
+            mark.validate_for(Jurisdiction::Cl).unwrap_err(),
+            CryptoError::InvalidInput(_)
+        ));
     }
 }

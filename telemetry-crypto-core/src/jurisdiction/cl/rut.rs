@@ -1,7 +1,8 @@
-//! Chilean RUT / RUN validation and canonical formatting.
+//! Chilean RUT / RUN validation and canonical formatting (PORT-01, PORT-02).
 //!
 //! Enforces modulo 11 check digit verification and canonical representation (SEC-20, ATT-03).
 
+use crate::jurisdiction::{NationalId, NationalIdError};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use thiserror::Error;
@@ -26,6 +27,15 @@ pub enum RutError {
     OutOfRange { body: u32 },
     #[error("Invalid check digit: expected {expected}, got {got}")]
     InvalidCheckDigit { expected: char, got: char },
+}
+
+impl From<RutError> for NationalIdError {
+    fn from(err: RutError) -> Self {
+        match err {
+            RutError::Empty => Self::Empty,
+            other => Self::Invalid(other.to_string()),
+        }
+    }
 }
 
 /// Represents a validated Chilean RUT / RUN.
@@ -135,6 +145,20 @@ impl Rut {
     #[must_use]
     pub fn format(&self) -> String {
         format_rut(self.body, self.dv)
+    }
+}
+
+impl NationalId for Rut {
+    fn parse(input: &str) -> Result<Self, NationalIdError> {
+        Rut::parse(input).map_err(NationalIdError::from)
+    }
+
+    fn canonical_format(&self) -> String {
+        self.format()
+    }
+
+    fn raw_digits(&self) -> String {
+        self.body_digits()
     }
 }
 
