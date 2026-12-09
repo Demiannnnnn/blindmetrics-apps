@@ -29,7 +29,7 @@ import {
   TechnicalIncident,
   CreateIncidentForm,
 } from '../api/tauri-bridge';
-import { formatRut, validateRut } from '../lib/rut';
+import { nationalId } from '../jurisdiction/nationalId';
 import { describeError } from '../lib/errors';
 import { CHILEAN_REGIONS, formatAddress } from '../lib/employer';
 
@@ -162,7 +162,7 @@ export const EmployerProfile: React.FC<{ onProfileUpdated?: () => void }> = ({ o
   // --- Handlers: Employer Profile ---
   const handleProfileRutBlur = () => {
     if (profile.rut.trim()) {
-      const formatted = formatRut(profile.rut);
+      const formatted = nationalId.format(profile.rut);
       setProfile(prev => ({ ...prev, rut: formatted }));
     }
   };
@@ -176,7 +176,7 @@ export const EmployerProfile: React.FC<{ onProfileUpdated?: () => void }> = ({ o
       setProfileMessage({ type: 'error', text: 'La razón social o nombre debe tener al menos 2 caracteres.' });
       return;
     }
-    if (!validateRut(profile.rut)) {
+    if (!nationalId.validate(profile.rut)) {
       setProfileMessage({ type: 'error', text: 'El RUT ingresado no es válido (dígito verificador incorrecto).' });
       return;
     }
@@ -421,13 +421,13 @@ export const EmployerProfile: React.FC<{ onProfileUpdated?: () => void }> = ({ o
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-fg mb-1">RUT del Empleador</label>
+                <label className="block text-xs font-medium text-fg mb-1">{nationalId.label} del empleador</label>
                 <input
                   type="text"
                   value={profile.rut}
                   onChange={e => setProfile(prev => ({ ...prev, rut: e.target.value }))}
                   onBlur={handleProfileRutBlur}
-                  placeholder="76.123.456-7"
+                  placeholder={nationalId.placeholder}
                   className="w-full bg-surface-subtle border border-default text-fg text-xs rounded-control px-3 py-2 focus:outline-hidden focus:border-accent font-mono"
                 />
               </div>

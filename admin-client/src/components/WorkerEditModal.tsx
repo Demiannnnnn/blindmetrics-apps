@@ -10,7 +10,7 @@ import {
   workersUpdate,
 } from '../api/tauri-bridge';
 import { ianaTimezones, isValidTimezone } from './consentCategories';
-import { formatRut, parseRut } from '../lib/rut';
+import { nationalId } from '../jurisdiction/nationalId';
 
 interface WorkerEditModalProps {
   worker: WorkerItem;
@@ -48,7 +48,7 @@ export const WorkerEditModal: React.FC<WorkerEditModalProps> = ({ worker, onClos
   const handleRunBlur = () => {
     if (!run.trim()) return;
     try {
-      setRun(formatRut(run));
+      setRun(nationalId.format(run));
     } catch {
       // keep raw if parse fails
     }
@@ -59,7 +59,7 @@ export const WorkerEditModal: React.FC<WorkerEditModalProps> = ({ worker, onClos
     if (!name.trim()) return setError('El nombre es obligatorio.');
     if (run.trim()) {
       try {
-        parseRut(run);
+        nationalId.parse(run);
       } catch (err) {
         return setError(err instanceof Error ? err.message : 'RUN inválido');
       }
@@ -83,7 +83,7 @@ export const WorkerEditModal: React.FC<WorkerEditModalProps> = ({ worker, onClos
 
     const form: UpdateWorkerForm = {};
     if (name.trim() !== worker.name) form.name = name.trim();
-    if (run.trim() && run.trim() !== worker.run) form.run = formatRut(run);
+    if (run.trim() && run.trim() !== worker.run) form.run = nationalId.format(run);
     if (personalEmail.trim() && personalEmail.trim() !== worker.personalEmail) {
       form.personal_email = personalEmail.trim();
     }
@@ -137,9 +137,10 @@ export const WorkerEditModal: React.FC<WorkerEditModalProps> = ({ worker, onClos
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs text-muted font-medium">RUN (RUT)</label>
+              <label className="text-xs text-muted font-medium">{nationalId.label}</label>
               <input
                 type="text"
+                placeholder={nationalId.placeholder}
                 value={run}
                 onChange={e => setRun(e.target.value)}
                 onBlur={handleRunBlur}

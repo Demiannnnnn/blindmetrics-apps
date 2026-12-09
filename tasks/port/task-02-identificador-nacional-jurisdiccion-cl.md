@@ -1,6 +1,6 @@
 # TASK-PORT-02 — Aislar RUT/RUN en `jurisdiction/cl` detrás de `NationalId`
 
-**Estado:** ⬜ pendiente · **Prioridad:** P1 · **Depende de:** PORT-01 · **Esfuerzo:** M
+**Estado:** ✅ terminada · **Prioridad:** P1 · **Depende de:** PORT-01 · **Esfuerzo:** M
 
 ## Contexto
 Auditoría: [`docs/md/portabilidad-auditoria.md`](../../docs/md/portabilidad-auditoria.md) §2. El RUT/RUN chileno
@@ -46,4 +46,27 @@ campos/etiquetas). El objetivo es concentrar el algoritmo módulo 11 y su format
   `cd admin-client && npm run build && npm test`.
 
 ## Reporte
-_(lo completa el implementador)_
+- **Resumen:** Se aisló la validación módulo 11 y el formateo canónico del RUT/RUN chileno exclusivamente en `telemetry-crypto-core/src/jurisdiction/cl/rut.rs` (Rust) y `admin-client/src/jurisdiction/cl/rut.ts` (TypeScript), exponiendo las interfaces neutrales `Jurisdiction`/`NationalId`/`JurisdictionId` y `NationalIdAdapter`/`nationalId` (`PORT-01`, `PORT-02`). Se desacoplaron `pin.rs` (agregando `validate_pin_with_id` genérico y manteniendo `validate_pin`), `attendance.rs` (conservando el orden de campos JSON v1 y el vector compartido byte a byte), `commands/employer.rs`, `commands/workers.rs`, `lib/reports.ts` (eliminando `runDigits`) y los formularios React (`EmployerProfile.tsx`, `CreateWorkerModal.tsx`, `WorkerEditModal.tsx`), manteniendo los re-exports de compatibilidad en `telemetry-crypto-core/src/lib.rs` y `admin-client/src/lib/rut.ts`.
+- **Archivos:**
+  - `telemetry-crypto-core/src/jurisdiction/mod.rs`, `telemetry-crypto-core/src/jurisdiction/cl/mod.rs`, `telemetry-crypto-core/src/jurisdiction/cl/rut.rs` (movido desde `src/rut.rs`), `telemetry-crypto-core/src/lib.rs`, `telemetry-crypto-core/src/pin.rs`, `telemetry-crypto-core/src/attendance.rs`
+  - `admin-client/src-tauri/src/commands/employer.rs`, `admin-client/src-tauri/src/commands/workers.rs`
+  - `admin-client/src/jurisdiction/nationalId.ts`, `admin-client/src/jurisdiction/cl/rut.ts`, `admin-client/src/lib/rut.ts`, `admin-client/src/lib/reports.ts`, `admin-client/src/components/EmployerProfile.tsx`, `admin-client/src/components/CreateWorkerModal.tsx`, `admin-client/src/components/WorkerEditModal.tsx`, `admin-client/tsconfig.json`, `admin-client/test/national-id.test.mjs`
+- **Comandos:**
+  - `cargo fmt --all --check`: ✅ OK
+  - `cargo clippy --workspace --all-targets -- -D warnings`: ✅ OK (0 warnings)
+  - `cargo clippy --workspace -- -D clippy::unwrap_used -D clippy::expect_used`: ✅ OK (0 warnings)
+  - `cargo test --workspace`: ✅ 440 passed, 0 failed (`admin-client-core` 180, `agent` 161 + 1 CLI, `agent-ipc` 17 + 8 integración, `agent-ui-core` 15, `telemetry-crypto-core` 58; incluidos 6 tests nuevos de `jurisdiction`, `pin` genérico y `attendance`)
+  - `cd admin-client && npm ci && npm run build && npm test`: ✅ build (`tsc && vite build`) OK y 138/138 tests Node en verde (incluidos 4 tests nuevos en `test/national-id.test.mjs` y todos los tests existentes sin modificar)
+- **Decisiones:**
+  - Se definió `NationalId` como trait objet-safe en Rust junto al enum concreto `JurisdictionId` y `Jurisdiction { Cl }` para permitir tanto despacho por jurisdicción activa como pruebas genéricas directas en `validate_pin_with_id<N: NationalId + ?Sized>` sin acoplar `pin.rs` a Chile. Se preservó el fallback de extracción de dígitos previos al guion en `validate_pin` para conservar la compatibilidad con entradas parciales o sin dígito verificador válido.
+  - Se habilitó `"allowImportingTsExtensions": true` en `admin-client/tsconfig.json` (con `noEmit: true` y `moduleResolution: "bundler"`, sin relajar ninguna regla de tipado ni strictness) porque los módulos puros en `src/lib/` y `src/jurisdiction/` ahora importan entre sí y `npm test` ejecuta `node --test test/*.test.mjs` directamente con Node ESM nativo, que exige la extensión `.ts` en importaciones relativas.
+  - No se modificaron archivos protegidos (`docs/`, `.ai-context/`, `tasks/README.md`) porque `PORT-02` es una refactorización interna que no altera comportamiento, contrato HTTP, modelo de datos ni despliegue.
+- **Pendientes / bloqueos:** Ninguno.
+- **Desviaciones del contrato:** Ninguna (`CanonicalMark` JSON v1, `tests/vectors/attendance-mark-v1.json` y campos wire `run`/`rut`/`worker_run`/`employer_rut` sin cambios).
+
+### Correcciones del orquestador tras la revisión (Claude, 2026-12-09, sin cuota de agy)
+- [major] `consentCategories.ts` tenía una copia completa del módulo 11 (`isValidRut`): se eliminó y
+  `validateWorkerIdentity` usa `nationalId.validate` (módulo 11 queda solo en `jurisdiction/cl/rut.{rs,ts}`).
+- [minor] `EmployerProfile.tsx` usaba el placeholder literal `76.123.456-7`: ahora `nationalId.placeholder`; las
+  etiquetas de empleador y trabajador usan `nationalId.label`.
+- Verificación: `npx tsc --noEmit` OK; `npm test` (admin-client) 138/138.

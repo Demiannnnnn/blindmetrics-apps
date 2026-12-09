@@ -13,6 +13,7 @@ import type {
   ReportPeriod,
   ReportWorkplace,
 } from '../api/types';
+import { nationalId } from '../jurisdiction/nationalId.ts';
 
 /** Menu entry id: the five server reports plus the emailed daily report. */
 export type ReportMenuId = ReportKind | 'daily';
@@ -248,25 +249,21 @@ function fold(value: string): string {
     .toLowerCase();
 }
 
-function runDigits(value: string): string {
-  return value.replace(/[^0-9kK]/g, '').toLowerCase();
-}
-
 /** Alphabetical order by name (es-CL collation, accents ignored). */
 export function sortWorkerOptions(options: ReportWorkerOption[]): ReportWorkerOption[] {
   return [...options].sort((a, b) => a.name.localeCompare(b.name, 'es-CL', { sensitivity: 'base' }));
 }
 
-/** Options matching `query` by name (accent/case-insensitive) or RUN (with or without dots). */
+/** Options matching `query` by name (accent/case-insensitive) or national ID (with or without punctuation). */
 export function filterWorkerOptions(options: ReportWorkerOption[], query: string): ReportWorkerOption[] {
   const q = query.trim();
   if (!q) return sortWorkerOptions(options);
   const needle = fold(q);
-  const digits = runDigits(q);
+  const digits = nationalId.searchDigits(q);
   return sortWorkerOptions(
     options.filter(o => {
       if (fold(o.name).includes(needle)) return true;
-      return digits.length >= 3 && runDigits(o.run).includes(digits);
+      return digits.length >= 3 && nationalId.searchDigits(o.run).includes(digits);
     }),
   );
 }

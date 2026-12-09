@@ -24,7 +24,7 @@ import {
   isValidTimezone,
   normalizeDescriptions,
 } from './consentCategories';
-import { formatRut, parseRut } from '../lib/rut';
+import { nationalId } from '../jurisdiction/nationalId';
 import { validateScheduleInput } from '../lib/schedule';
 
 interface CreateWorkerModalProps {
@@ -125,7 +125,7 @@ export const CreateWorkerModal: React.FC<CreateWorkerModalProps> = ({
   const handleRunBlur = () => {
     if (!run.trim()) return;
     try {
-      const formatted = formatRut(run);
+      const formatted = nationalId.format(run);
       setRun(formatted);
     } catch {
       // Keep user input if parsing fails
@@ -141,7 +141,7 @@ export const CreateWorkerModal: React.FC<CreateWorkerModalProps> = ({
       return 'El RUN del trabajador es obligatorio.';
     }
     try {
-      parseRut(run);
+      nationalId.parse(run);
     } catch (err) {
       return err instanceof Error ? err.message : 'El RUN ingresado es inválido (módulo 11).';
     }
@@ -198,7 +198,7 @@ export const CreateWorkerModal: React.FC<CreateWorkerModalProps> = ({
 
     const form: CreateWorkerForm = {
       name: name.trim(),
-      run: formatRut(run),
+      run: nationalId.format(run),
       personal_email: personalEmail.trim(),
       job_title: jobTitle.trim(),
       workplace_id: workplaceId,
@@ -301,11 +301,11 @@ export const CreateWorkerModal: React.FC<CreateWorkerModalProps> = ({
               </div>
 
               <div>
-                <label className="text-xs text-muted font-medium">RUN (RUT personal)</label>
+                <label className="text-xs text-muted font-medium">{nationalId.label}</label>
                 <input
                   type="text"
                   required
-                  placeholder="12.345.678-5"
+                  placeholder={nationalId.placeholder}
                   value={run}
                   onChange={e => setRun(e.target.value)}
                   onBlur={handleRunBlur}

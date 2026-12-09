@@ -6,6 +6,7 @@ import type {
   TelemetryStatus,
   WorkMode,
 } from '../api/types';
+import { nationalId } from '../jurisdiction/nationalId.ts';
 
 export type ConsentKey = keyof ConsentFlags;
 
@@ -250,26 +251,6 @@ export function getTelemetryBadge(
   }
 }
 
-/** Verifies Chilean RUN check digit (modulo 11). */
-export function isValidRut(input: string): boolean {
-  const clean = input.replace(/[.\s-]/g, '').toUpperCase();
-  if (clean.length < 2) return false;
-  const dv = clean.slice(-1);
-  const body = clean.slice(0, -1);
-  if (!/^\d+$/.test(body)) return false;
-  const num = parseInt(body, 10);
-  if (num < 1_000_000 || num > 99_999_999) return false;
-  let sum = 0, mult = 2, temp = num;
-  while (temp > 0) {
-    sum += (temp % 10) * mult;
-    temp = Math.floor(temp / 10);
-    mult = mult === 7 ? 2 : mult + 1;
-  }
-  const rem = 11 - (sum % 11);
-  const expected = rem === 11 ? '0' : rem === 10 ? 'K' : String(rem);
-  return dv === expected;
-}
-
 export interface WorkerIdentityInput {
   name: string;
   run: string;
@@ -287,8 +268,8 @@ export function validateWorkerIdentity(input: WorkerIdentityInput): string | nul
   if (!run) {
     return 'El RUN del trabajador es obligatorio.';
   }
-  if (!isValidRut(run)) {
-    return 'El RUN ingresado es inválido (módulo 11).';
+  if (!nationalId.validate(run)) {
+    return 'El RUN ingresado es inválido.';
   }
 
   const email = input.personalEmail.trim();
