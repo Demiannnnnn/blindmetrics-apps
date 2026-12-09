@@ -421,13 +421,13 @@ export const EmployerProfile: React.FC<{ onProfileUpdated?: () => void }> = ({ o
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-fg mb-1">RUT del Empleador</label>
+                <label className="block text-xs font-medium text-fg mb-1">{nationalId.label} del empleador</label>
                 <input
                   type="text"
                   value={profile.rut}
                   onChange={e => setProfile(prev => ({ ...prev, rut: e.target.value }))}
                   onBlur={handleProfileRutBlur}
-                  placeholder="76.123.456-7"
+                  placeholder={nationalId.placeholder}
                   className="w-full bg-surface-subtle border border-default text-fg text-xs rounded-control px-3 py-2 focus:outline-hidden focus:border-accent font-mono"
                 />
               </div>

@@ -63,3 +63,10 @@ campos/etiquetas). El objetivo es concentrar el algoritmo módulo 11 y su format
   - No se modificaron archivos protegidos (`docs/`, `.ai-context/`, `tasks/README.md`) porque `PORT-02` es una refactorización interna que no altera comportamiento, contrato HTTP, modelo de datos ni despliegue.
 - **Pendientes / bloqueos:** Ninguno.
 - **Desviaciones del contrato:** Ninguna (`CanonicalMark` JSON v1, `tests/vectors/attendance-mark-v1.json` y campos wire `run`/`rut`/`worker_run`/`employer_rut` sin cambios).
+
+### Correcciones del orquestador tras la revisión (Claude, 2026-12-09, sin cuota de agy)
+- [major] `consentCategories.ts` tenía una copia completa del módulo 11 (`isValidRut`): se eliminó y
+  `validateWorkerIdentity` usa `nationalId.validate` (módulo 11 queda solo en `jurisdiction/cl/rut.{rs,ts}`).
+- [minor] `EmployerProfile.tsx` usaba el placeholder literal `76.123.456-7`: ahora `nationalId.placeholder`; las
+  etiquetas de empleador y trabajador usan `nationalId.label`.
+- Verificación: `npx tsc --noEmit` OK; `npm test` (admin-client) 138/138.

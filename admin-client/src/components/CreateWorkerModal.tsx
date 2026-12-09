@@ -301,7 +301,7 @@ export const CreateWorkerModal: React.FC<CreateWorkerModalProps> = ({
               </div>
 
               <div>
-                <label className="text-xs text-muted font-medium">RUN (RUT personal)</label>
+                <label className="text-xs text-muted font-medium">{nationalId.label}</label>
                 <input
                   type="text"
                   required

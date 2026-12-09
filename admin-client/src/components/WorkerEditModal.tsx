@@ -137,7 +137,7 @@ export const WorkerEditModal: React.FC<WorkerEditModalProps> = ({ worker, onClos
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs text-muted font-medium">RUN (RUT)</label>
+              <label className="text-xs text-muted font-medium">{nationalId.label}</label>
               <input
                 type="text"
                 placeholder={nationalId.placeholder}
