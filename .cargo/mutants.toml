@@ -1,0 +1,50 @@
+# cargo-mutants (TASK-QA-01). Herramienta del host: NO es dependencia del proyecto.
+#
+# Alcance: solo lógica de dominio (cálculos, validaciones, reglas de negocio, authz, parsers, cripto
+# legal). Se excluye código generado, main/bootstrap, build.rs, E/S del sistema operativo (colectores,
+# bandeja, notificaciones, llavero), capa Tauri sin lógica propia, pruebas contra API real y los
+# archivos de pruebas.
+#
+# Uso (desde la raíz del repo; ver docs/md/mutation-baseline.md):
+#   env -u CARGO_TARGET_DIR cargo mutants -j 2 --timeout 120 -p telemetry-crypto-core
+#   env -u CARGO_TARGET_DIR cargo mutants -j 2 --timeout 120 -p agent
+#   env -u CARGO_TARGET_DIR cargo mutants -j 2 --timeout 120 -p agent-ipc
+#   env -u CARGO_TARGET_DIR cargo mutants -j 2 --timeout 120 -p admin-client-core
+# Resultados de la línea base: docs/md/mutation-baseline.md.
+
+examine_globs = [
+    # Cripto y reglas legales compartidas (R38, PIN, RUT, .tkb, enrolamiento, sobres)
+    "telemetry-crypto-core/src/**/*.rs",
+    # Asistencia del trabajador: marcas, bitácora, guarda de PIN, recordatorios
+    "worker-client/service/src/attendance/**/*.rs",
+    # Consentimiento, textos legales y máquina de estados del servicio
+    "worker-client/service/src/consent.rs",
+    "worker-client/service/src/legal.rs",
+    "worker-client/service/src/state.rs",
+    # Protocolo IPC local (enmarcado y versión)
+    "worker-client/ipc/src/**/*.rs",
+    # Backend del administrador: asistencia, reportes R38, trabajadores, empleador, suscripción
+    "admin-client/src-tauri/src/commands/attendance.rs",
+    "admin-client/src-tauri/src/commands/reports.rs",
+    "admin-client/src-tauri/src/commands/workers.rs",
+    "admin-client/src-tauri/src/commands/employer.rs",
+    "admin-client/src-tauri/src/commands/subscription.rs",
+]
+
+exclude_globs = [
+    "**/main.rs",
+    "**/build.rs",
+    "**/tests/**",
+    "**/*_tests.rs",
+    "**/live_api_tests.rs",
+    # Solo contiene el tipo de error, sin lógica
+    "telemetry-crypto-core/src/error.rs",
+]
+
+# Los mensajes de registro (tracing) y la implementación de Debug/Display no son comportamiento
+# observable por requisito; mutarlos solo genera ruido.
+exclude_re = [
+    "impl Debug for",
+    "impl fmt::Debug for",
+    "impl std::fmt::Debug for",
+]
