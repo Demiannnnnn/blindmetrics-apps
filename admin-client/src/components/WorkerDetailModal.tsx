@@ -62,6 +62,7 @@ import {
   formatMinutes,
 } from '../lib/schedule';
 import { DEFAULT_TIMEZONE } from '../jurisdiction/labourRules';
+import { EXEMPTION_LABEL, EXEMPTION_SHORT } from '../jurisdiction/cl/labels';
 
 interface WorkerDetailModalProps {
   worker: WorkerItem;
@@ -317,7 +318,7 @@ export const WorkerDetailModal: React.FC<WorkerDetailModalProps> = ({
                 Modalidad: {workModeLabel}
               </span>
               {worker.art22_exempt && (
-                <span className="text-accent font-semibold">Excluido art. 22</span>
+                <span className="text-accent font-semibold">{EXEMPTION_SHORT}</span>
               )}
             </div>
 
@@ -455,7 +456,7 @@ export const WorkerDetailModal: React.FC<WorkerDetailModalProps> = ({
             {worker.art22_exempt ? (
               <div className="p-5 bg-surface border border-default rounded-card space-y-2">
                 <h4 className="text-sm font-semibold text-fg">
-                  Excluido de limitación de jornada (art. 22 inc. 2°)
+                  {EXEMPTION_LABEL}
                 </h4>
                 <p className="text-xs text-muted leading-relaxed">
                   Este trabajador está exento de control de asistencia de acuerdo con la legislación laboral chilena (ATT-12).
@@ -614,7 +615,7 @@ export const WorkerDetailModal: React.FC<WorkerDetailModalProps> = ({
             {worker.art22_exempt ? (
               <div className="p-5 bg-surface border border-default rounded-card space-y-2">
                 <h4 className="text-sm font-semibold text-fg">
-                  Excluido de limitación de jornada (art. 22 inc. 2°)
+                  {EXEMPTION_LABEL}
                 </h4>
                 <p className="text-xs text-muted leading-relaxed">
                   Este trabajador está contratado bajo el artículo 22 inciso 2° del Código del

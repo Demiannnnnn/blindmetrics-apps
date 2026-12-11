@@ -16,24 +16,9 @@ import type {
 import { DEFAULT_LOCALE, LABOUR_RULES } from '../jurisdiction/labourRules.ts';
 import { nationalId } from '../jurisdiction/nationalId.ts';
 
-/** Menu entry id: the five server reports plus the emailed daily report. */
-export type ReportMenuId = ReportKind | 'daily';
-
-export interface ReportMenuEntry {
-  id: ReportMenuId;
-  /** Exact R38 art. 27 name. */
-  name: string;
-}
-
-/** The six reports in the R38 art. 27 order and with its exact names (RF-ADMIN-16-2). */
-export const REPORT_MENU: readonly ReportMenuEntry[] = [
-  { id: 'attendance', name: 'Reporte de asistencia' },
-  { id: 'daily-hours', name: 'Reporte de jornada diaria' },
-  { id: 'sundays-holidays', name: 'Reporte de domingos y/o días festivos' },
-  { id: 'shift-changes', name: 'Reporte de modificaciones y/o alteraciones de turnos' },
-  { id: 'daily', name: 'Reporte diario' },
-  { id: 'incidents', name: 'Reporte de incidentes técnicos' },
-];
+// The R38 art. 27 menu lives in the Chilean jurisdiction layer (PORT-04).
+export { REPORT_MENU } from '../jurisdiction/cl/r38.ts';
+export type { ReportMenuEntry, ReportMenuId } from '../jurisdiction/cl/r38.ts';
 
 export const DAILY_REPORT_INFO = 'Se envía automáticamente por correo cada día al empleador';
 

@@ -42,6 +42,7 @@ import { CorrectionModal } from './CorrectionModal';
 import { CorrectionsList } from './CorrectionsList';
 import { AbsenceModal, AbsenceModalMode, CurrentAbsence } from './AbsenceModal';
 import { DEFAULT_TIMEZONE } from '../jurisdiction/labourRules';
+import { ABBREVIATIONS_SOURCE } from '../jurisdiction/cl/labels';
 
 interface AttendanceDaysProps {
   initialWorkerId?: string;
@@ -549,7 +550,7 @@ export const AttendanceDays: React.FC<AttendanceDaysProps> = ({
           <div className="bg-surface border border-default rounded-card p-4 space-y-2">
             <h4 className="text-xs font-bold text-fg flex items-center gap-1.5">
               <BookOpen className="w-3.5 h-3.5 text-muted" />
-              Abreviaturas (Res. Ex. N°38, art. 28)
+              Abreviaturas ({ABBREVIATIONS_SOURCE})
             </h4>
             <dl className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-1 text-[11px]">
               {R38_ABBREVIATIONS.map(a => (

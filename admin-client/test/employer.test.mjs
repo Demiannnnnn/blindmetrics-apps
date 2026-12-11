@@ -109,3 +109,31 @@ test('markdown: only absolute https links are accepted for external opening', ()
   assert.equal(isHttpsLink('/local/path'), false);
 });
 
+
+// PORT-04: the TS regions mirror the single Rust source (`telemetry-crypto-core`).
+import { readFileSync } from 'node:fs';
+import { CL_OFFICIAL_REGIONS, regionShortName } from '../src/jurisdiction/cl/regions.ts';
+
+function rustStringArray(relPath, constName) {
+  const src = readFileSync(new URL(relPath, import.meta.url), 'utf8');
+  const start = src.indexOf(`pub const ${constName}`);
+  assert.ok(start >= 0, `${constName} not found in ${relPath}`);
+  const body = src.slice(src.indexOf('= [', start) + 3, src.indexOf('];', start));
+  return [...body.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(m => m[1]);
+}
+
+test('employer (PORT-04): TS regions match the Rust catalog', () => {
+  const rust = rustStringArray(
+    '../../telemetry-crypto-core/src/jurisdiction/cl/regions.rs',
+    'CL_OFFICIAL_REGIONS',
+  );
+  assert.equal(rust.length, 16);
+  assert.deepEqual([...CL_OFFICIAL_REGIONS], rust);
+  assert.deepEqual([...CHILEAN_REGIONS], rust.map(regionShortName));
+});
+
+test('employer (PORT-04): short names drop only the optional prefix', () => {
+  assert.equal(regionShortName('Región del Maule'), 'Maule');
+  assert.equal(regionShortName('Región de Valparaíso'), 'Valparaíso');
+  assert.equal(regionShortName('Región Metropolitana de Santiago'), 'Región Metropolitana de Santiago');
+});

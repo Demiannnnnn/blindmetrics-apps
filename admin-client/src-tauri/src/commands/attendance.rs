@@ -17,7 +17,9 @@ use serde::{Deserialize, Serialize};
 use telemetry_crypto_core::attendance::{
     is_canonical_uuid, verify_mark_hash, CanonicalMark, MarkLocation, MarkSource, MarkType,
 };
-use telemetry_crypto_core::jurisdiction::active_labour_rules;
+use telemetry_crypto_core::jurisdiction::{
+    active_absence_codes, active_labour_rules, AbsenceCodeError, AbsenceKind,
+};
 
 // ============================================================================
 // DTOs & Domain Types
@@ -298,12 +300,6 @@ pub struct AttendanceCorrectionsQuery {
     pub per_page: Option<usize>,
 }
 
-/// Official abbreviations of R38 art. 28 g (api-contract §9.4 v3.1). Any other value is rejected.
-pub const R38_ABBREVIATIONS: [&str; 14] = [
-    "A.I.", "A.J", "AT", "C.T.", "D.E.J.", "H.E.", "J.O.", "L.M.", "P.G.R", "PREN.", "P.S.G.R.",
-    "POSTN", "S.A", "VAC",
-];
-
 /// Maximum length of the absence note (api-contract §9.4 v3.1, PORT-03).
 pub const ABSENCE_NOTE_MAX_CHARS: usize = active_labour_rules().absence_note_max_chars;
 
@@ -543,20 +539,20 @@ pub fn validate_absence_input_at(
     let abbreviation = match form.abbreviation.as_deref().map(str::trim) {
         None | Some("") => None,
         Some(abbr) => {
-            if !R38_ABBREVIATIONS.contains(&abbr) {
-                return Err(CommandError::validation(
-                    "La abreviatura no está en la lista oficial de la Res. Ex. N°38 (art. 28).",
-                ));
-            }
-            let contradicts = matches!(
-                (form.kind, abbr),
-                (AbsenceType::Justified, "A.I.") | (AbsenceType::Unjustified, "A.J")
-            );
-            if contradicts {
-                return Err(CommandError::validation(
-                    "La abreviatura contradice la calificación elegida.",
-                ));
-            }
+            let catalog = active_absence_codes();
+            let kind = match form.kind {
+                AbsenceType::Justified => AbsenceKind::Justified,
+                AbsenceType::Unjustified => AbsenceKind::Unjustified,
+            };
+            catalog.validate(kind, abbr).map_err(|err| match err {
+                AbsenceCodeError::Unknown => CommandError::validation(format!(
+                    "La abreviatura no está en la lista oficial de {}.",
+                    catalog.source
+                )),
+                AbsenceCodeError::ContradictsKind => {
+                    CommandError::validation("La abreviatura contradice la calificación elegida.")
+                }
+            })?;
             Some(abbr.to_string())
         }
     };
@@ -1467,7 +1463,7 @@ mod tests {
     #[test]
     fn test_r38_abbreviations_match_contract_list() {
         assert_eq!(
-            R38_ABBREVIATIONS.join(" "),
+            active_absence_codes().codes.join(" "),
             "A.I. A.J AT C.T. D.E.J. H.E. J.O. L.M. P.G.R PREN. P.S.G.R. POSTN S.A VAC"
         );
     }

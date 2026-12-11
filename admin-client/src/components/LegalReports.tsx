@@ -30,6 +30,7 @@ import {
 } from '../lib/reports';
 import { ReportFilters, type WorkplaceOption } from './ReportFilters';
 import { ReportTable } from './ReportTable';
+import { ATTENDANCE_REGULATION, LABOUR_AUTHORITY } from '../jurisdiction/cl/labels';
 
 interface LegalReportsProps {
   /** Subscription blocked (BILL-04): only GET /attendance/* is reachable, no console data. */
@@ -223,7 +224,7 @@ export const LegalReports: React.FC<LegalReportsProps> = ({ readOnly = false }) 
       <div className="no-print">
         <h2 className="text-base font-semibold text-fg">Reportes legales</h2>
         <p className="text-xs text-muted mt-0.5">
-          Reportes del registro de asistencia según la Res. Ex. N°38 de la Dirección del Trabajo (arts. 25, 27 y 28),
+          Reportes del registro de asistencia según la {ATTENDANCE_REGULATION} de la {LABOUR_AUTHORITY} (arts. 25, 27 y 28),
           calculados por el servidor.{' '}
           {readOnly
             ? 'Acceso de solo lectura mientras tu suscripción está bloqueada.'

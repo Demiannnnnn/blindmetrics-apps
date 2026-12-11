@@ -2,12 +2,17 @@
 //!
 //! Core code consumes country-specific identifiers through [`Jurisdiction`] and [`NationalId`]
 //! rather than depending directly on a country module such as [`cl::rut`], and read legal
-//! limits and deadlines through [`LabourRules`] (PORT-03).
+//! limits and deadlines through [`LabourRules`] (PORT-03). Region names and official absence
+//! codes come from [`AdministrativeRegions`] and [`AbsenceCodeCatalog`] (PORT-04).
 
+pub mod absence_codes;
 pub mod cl;
 pub mod labour_rules;
+pub mod regions;
 
+pub use absence_codes::{AbsenceCodeCatalog, AbsenceCodeError, AbsenceKind};
 pub use labour_rules::{LabourRules, WeeklyMaxEntry};
+pub use regions::{AdministrativeRegions, RegionError};
 
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -111,6 +116,22 @@ impl Jurisdiction {
         }
     }
 
+    /// Official first-level administrative regions of this jurisdiction (PORT-04).
+    #[must_use]
+    pub const fn regions(self) -> &'static AdministrativeRegions {
+        match self {
+            Self::Cl => &cl::regions::CL_REGIONS,
+        }
+    }
+
+    /// Official absence codes of this jurisdiction (PORT-04).
+    #[must_use]
+    pub const fn absence_codes(self) -> &'static AbsenceCodeCatalog {
+        match self {
+            Self::Cl => &cl::r38::CL_ABSENCE_CODES,
+        }
+    }
+
     /// Parses and validates a national identifier according to this jurisdiction's rules.
     ///
     /// # Errors
@@ -149,6 +170,18 @@ impl Jurisdiction {
 #[must_use]
 pub const fn active_labour_rules() -> &'static LabourRules {
     Jurisdiction::active().labour_rules()
+}
+
+/// Administrative regions of [`Jurisdiction::active`] (PORT-04).
+#[must_use]
+pub const fn active_regions() -> &'static AdministrativeRegions {
+    Jurisdiction::active().regions()
+}
+
+/// Absence codes of [`Jurisdiction::active`] (PORT-04).
+#[must_use]
+pub const fn active_absence_codes() -> &'static AbsenceCodeCatalog {
+    Jurisdiction::active().absence_codes()
 }
 
 /// Parses a national identifier using [`Jurisdiction::active`].
@@ -261,6 +294,21 @@ mod tests {
         assert_eq!(
             validate_canonical_national_id("").unwrap_err(),
             NationalIdError::Empty
+        );
+    }
+
+    #[test]
+    fn test_active_jurisdiction_exposes_regions_and_absence_codes() {
+        assert_eq!(active_regions().len(), 16);
+        assert_eq!(active_regions().country_name, "Chile");
+        assert_eq!(
+            active_regions().normalize("RM"),
+            Ok("Región Metropolitana de Santiago")
+        );
+        assert_eq!(active_absence_codes().codes.len(), 14);
+        assert_eq!(
+            active_absence_codes().validate(AbsenceKind::Justified, "A.I."),
+            Err(AbsenceCodeError::ContradictsKind)
         );
     }
 

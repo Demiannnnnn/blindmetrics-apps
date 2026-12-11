@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { STATUS_BADGES, getTelemetryBadge } from './consentCategories';
 import { ATTENDANCE_STATE_LABELS } from '../lib/attendance';
+import { EXEMPTION_TAG } from '../jurisdiction/cl/labels';
 
 export { STATUS_BADGES };
 
@@ -116,7 +117,7 @@ export const EmployeeCard: React.FC<EmployeeCardProps> = ({
           <div>
             <span className="text-[10px] text-muted block">Asistencia (hoy)</span>
             {worker.art22Exempt ? (
-              <span className="text-[11px] text-muted block mt-0.5 font-medium">Exento art. 22</span>
+              <span className="text-[11px] text-muted block mt-0.5 font-medium">{EXEMPTION_TAG}</span>
             ) : attBadge ? (
               <span
                 className={`inline-block px-1.5 py-0.2 text-[10px] font-medium rounded-sm border mt-0.5 ${attBadge.className}`}

@@ -26,9 +26,8 @@ import {
   type MarkRow,
   locationAtMarkNotice,
 } from '../lib/attendance';
+import { EXEMPT_NOTICE } from '../jurisdiction/cl/labels';
 
-const EXEMPT_NOTICE =
-  'Tu contrato no está sujeto a control de jornada (art. 22 del Código del Trabajo). No necesitas marcar.';
 
 /** Server clock: device time + measured offset, refreshed every second (ATT-10). */
 function useServerClock(offsetSecs: number | null | undefined): number {

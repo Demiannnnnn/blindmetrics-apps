@@ -7,7 +7,6 @@
 
 import type {
   DisconnectionWindow,
-  JourneyType,
   ScheduleDay,
   ScheduleInput,
   WorkMode,
@@ -24,14 +23,8 @@ export const WEEKDAY_NAMES: Record<number, string> = {
   7: 'Domingo',
 };
 
-export const JOURNEY_TYPE_LABELS: Record<JourneyType, string> = {
-  FIXED: 'Jornada ordinaria fija',
-  SHIFTS: 'Jornada por turnos',
-  CYCLES: 'Jornada en ciclos',
-  BIWEEKLY: 'Jornada bisemanal',
-  EXCEPTIONAL: 'Jornada excepcional (resolución DT)',
-  PART_TIME: 'Jornada parcial',
-};
+// Journey types of R38 art. 25.1 e live in the Chilean jurisdiction layer (PORT-04).
+export { JOURNEY_TYPE_LABELS } from '../jurisdiction/cl/r38.ts';
 
 /** Daily ordinary maximum (hours, ATT-11, PORT-03). */
 export const DAILY_MAX_HOURS = LABOUR_RULES.dailyMaxHours;
