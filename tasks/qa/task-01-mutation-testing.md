@@ -56,4 +56,5 @@ falle; un mutante que sobrevive ("missed") es un hueco real en los tests.
   medición; se miden con `mutation.yml` (que solo se puede lanzar cuando el archivo esté en la rama por
   defecto). Stryker para `admin-client` y `worker-client` no se hizo: instalar sus devDependencies
   requiere visto bueno. Ambos quedan como tareas humanas en `task-pending-raysac`.
-- **Docs:** `informe-pruebas` (sección de mutación y brecha P-02), `README.md` y `AGENTS.md` §11.
+- **Docs:** `docs/md/mutation-baseline.md` (nuevo) y `README.md`. `AGENTS.md` §11 e `informe-pruebas` son
+  archivos protegidos: el texto propuesto está al final de `mutation-baseline.md` y quedó como tarea humana.

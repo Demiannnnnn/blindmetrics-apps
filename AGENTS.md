@@ -177,10 +177,6 @@ without verifying is the worst possible fault.
 cargo run -p agent                         # worker service (tray + IPC)
 cd worker-client && npm install && npx tauri dev   # worker window (starts the service if needed)
 cd admin-client && npm install && npx tauri dev
-
-# mutation testing (TASK-QA-01): host tool, not a project dependency; see docs/md/mutation-baseline.md
-cargo install cargo-mutants --locked
-cargo mutants -j 2 --timeout 120 -p telemetry-crypto-core   # or -p agent-ipc, agent, admin-client-core
 ```
 
 The server: `cd ../telemetry-api && cargo run` (needs PostgreSQL; see its README). Until the API

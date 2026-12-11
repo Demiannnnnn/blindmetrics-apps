@@ -106,3 +106,60 @@ Los tres de `transport.rs` que dependen del sistema solo se pueden matar con pru
 2. Correr el comando de arriba desde la raíz del repo. La salida queda en `mutants.out/` (ignorada por git).
 3. Comparar `mutants.out/missed.txt` con las tablas de esta página: un sobreviviente nuevo que no esté aquí
    es un hueco de pruebas o un cambio de comportamiento.
+
+## Texto propuesto para archivos protegidos
+
+`AGENTS.md` y `docs/informes/` son de solo lectura para los agentes (`AGENTS.md` §6), así que estos cambios
+quedan para el dueño.
+
+**`AGENTS.md` §11, al final del bloque de comandos:**
+
+```bash
+# mutation testing (TASK-QA-01): host tool, not a project dependency; see docs/md/mutation-baseline.md
+cargo install cargo-mutants --locked
+cargo mutants -j 2 --timeout 120 -p telemetry-crypto-core   # or -p agent-ipc, agent, admin-client-core
+```
+
+**`docs/informes/informe-pruebas/informe-pruebas.tex`**, tres cambios:
+
+1. En el resumen, antes del párrafo "Lo que falta", agregar un párrafo y cambiar "ni pruebas de mutación
+   (planificadas en TASK-QA-01)" por "ni pruebas de mutación de `agent` y `admin-client-core`":
+
+```latex
+\textbf{Pruebas de mutación.} \texttt{telemetry-crypto-core} detecta el 96,1\,\% de los mutantes y \texttt{agent-ipc} el 91,8\,\% (sección~\ref{sec:mutacion}).
+```
+
+2. Reemplazar la subsección "Pruebas de mutación" (hoy dice "Planificado") por:
+
+```latex
+\subsection{Pruebas de mutación}
+\label{sec:mutacion}
+TASK-QA-01 midió con \texttt{cargo-mutants} 27.1.0 (2026-12-11) si las pruebas detectan errores pequeños introducidos a propósito en la lógica de dominio.
+Un mutante \emph{detectado} hace fallar alguna prueba; uno que \emph{sobrevive} es un error que las pruebas no notarían. La meta es detectar al menos el 80\,\%.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+\rowcolor{raysacrow}
+\textbf{Paquete} & \textbf{Mutantes} & \textbf{Sobreviven} & \textbf{Antes} & \textbf{Después} \\
+\midrule
+\texttt{telemetry-crypto-core} & 412 & 16 & 78,6\,\% & 96,1\,\% \\
+\texttt{agent-ipc} & 61 & 5 & 67,2\,\% & 91,8\,\% \\
+\bottomrule
+\end{tabular}
+\caption{Mutantes que compilan, sobrevivientes finales y porcentaje detectado antes y después de QA-01.}
+\label{tab:mutacion}
+\end{table}
+
+Para subir las cifras se agregaron 42 pruebas derivadas de requisitos (rangos de coordenadas, límites de Argon2 y de los respaldos, tamaño máximo de trama del canal local, errores del cliente IPC).
+No se cambió código de producción ni apareció un error real. De los 21 mutantes que sobreviven, 17 son equivalentes o inalcanzables (no cambian el comportamiento), 3 están en código de macOS o Windows que no se compila en Linux, y 1 exigiría correr PBKDF2 con 10~millones de iteraciones.
+La lista completa está en \texttt{docs/\allowbreak{}md/\allowbreak{}mutation-baseline.md}.
+\texttt{agent} y \texttt{admin-client-core} necesitan GTK para compilar y quedan por medir con el flujo manual \texttt{mutation.yml}.
+```
+
+3. Reemplazar la fila P-02 de la tabla de brechas por:
+
+```latex
+P-02 & Las pruebas de mutación cubren \texttt{telemetry-crypto-core} y \texttt{agent-ipc}; \texttt{agent} y \texttt{admin-client-core} no tienen cifra. & Baja & Correr \texttt{mutation.yml} para esos dos paquetes. \\
+```

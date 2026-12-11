@@ -59,9 +59,7 @@ TypeScript: interfaz del trabajador & 47 & 0 & 0 \\
 \label{tab:resumen}
 \end{table}
 
-\textbf{Pruebas de mutación.} \texttt{telemetry-crypto-core} detecta el 96,1\,\% de los mutantes y \texttt{agent-ipc} el 91,8\,\% (sección~\ref{sec:mutacion}).
-
-\textbf{Lo que falta.} No hay medición de cobertura de líneas, ni pruebas de mutación de \texttt{agent} y \texttt{admin-client-core}, ni pruebas de la interfaz con un navegador o con la ventana Tauri real,
+\textbf{Lo que falta.} No hay medición de cobertura de líneas, ni pruebas de mutación (planificadas en TASK-QA-01), ni pruebas de la interfaz con un navegador o con la ventana Tauri real,
 ni integración continua en macOS y Windows (brechas P-01 a P-06).
 
 %% ====================================================================
@@ -358,29 +356,8 @@ SEC-02 & Todo el cifrado pasa por \texttt{telemetry-crypto-core}. & Verificado p
 \end{itemize}
 
 \subsection{Pruebas de mutación}
-\label{sec:mutacion}
-TASK-QA-01 midió con \texttt{cargo-mutants} 27.1.0 (2026-12-11) si las pruebas detectan errores pequeños introducidos a propósito en la lógica de dominio.
-Un mutante \emph{detectado} hace fallar alguna prueba; uno que \emph{sobrevive} es un error que las pruebas no notarían. La meta es detectar al menos el 80\,\%.
-
-\begin{table}[H]
-\centering
-\begin{tabular}{lrrrr}
-\toprule
-\rowcolor{raysacrow}
-\textbf{Paquete} & \textbf{Mutantes} & \textbf{Sobreviven} & \textbf{Antes} & \textbf{Después} \\
-\midrule
-\texttt{telemetry-crypto-core} & 412 & 16 & 78,6\,\% & 96,1\,\% \\
-\texttt{agent-ipc} & 61 & 5 & 67,2\,\% & 91,8\,\% \\
-\bottomrule
-\end{tabular}
-\caption{Mutantes que compilan, sobrevivientes finales y porcentaje detectado antes y después de QA-01.}
-\label{tab:mutacion}
-\end{table}
-
-Para subir las cifras se agregaron 42 pruebas derivadas de requisitos (rangos de coordenadas, límites de Argon2 y de los respaldos, tamaño máximo de trama del canal local, errores del cliente IPC).
-No se cambió código de producción ni apareció un error real. De los 21 mutantes que sobreviven, 17 son equivalentes o inalcanzables (no cambian el comportamiento), 3 están en código de macOS o Windows que no se compila en Linux, y 1 exigiría correr PBKDF2 con 10~millones de iteraciones.
-La lista completa está en \texttt{docs/\allowbreak{}md/\allowbreak{}mutation-baseline.md}.
-\texttt{agent} y \texttt{admin-client-core} necesitan GTK para compilar y quedan por medir con el flujo manual \texttt{mutation.yml}.
+\emph{Planificado} (TASK-QA-01): \texttt{cargo-mutants} sobre los módulos de dominio, con meta de 80\,\% de mutantes detectados y resumen en \texttt{docs/\allowbreak{}md/\allowbreak{}mutation-baseline.md}.
+La tarea no se ha ejecutado: este informe no tiene cifras de mutación.
 
 %% ====================================================================
 \section{Brechas y riesgos de las pruebas}
@@ -399,7 +376,7 @@ La lista completa está en \texttt{docs/\allowbreak{}md/\allowbreak{}mutation-ba
 \midrule
 \endhead
 P-01 & Sin medición de cobertura de líneas o de ramas. Las cantidades por módulo no dicen qué código queda sin ejecutar. & Media & Medir con \texttt{cargo-llvm-cov} y publicar la cifra. \\
-P-02 & Las pruebas de mutación cubren \texttt{telemetry-crypto-core} y \texttt{agent-ipc}; \texttt{agent} y \texttt{admin-client-core} no tienen cifra. & Baja & Correr \texttt{mutation.yml} para esos dos paquetes. \\
+P-02 & Sin pruebas de mutación hasta que se ejecute TASK-QA-01: no se sabe si las pruebas detectan errores reales. & Media & Ejecutar QA-01. \\
 P-03 & Las pruebas de la interfaz son solo de funciones puras y de configuración estática. No hay pruebas de componentes React ni de la ventana Tauri real, y la ventana no se ha manejado de forma interactiva en un equipo con pantalla (según \texttt{implementation-status.md}). & Media & Agregar pruebas de componentes y una prueba de humo con WebDriver. \\
 P-04 & La integración continua corre solo en Linux. Colectores, bandeja, llavero y canal local dependen del sistema operativo; macOS y Windows se verifican a mano. & Media & Agregar matriz de macOS y Windows a \texttt{ci.yml}. \\
 P-05 & Las 2 pruebas de contrato contra la API real no corren en CI ni en esta ejecución: la última ejecución registrada está en el reporte de TASK-INT-05 (ambas aprobadas), con la API de ese momento. & Media & Programar una ejecución periódica contra un servidor de pruebas. \\
