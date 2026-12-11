@@ -9,13 +9,14 @@
 
 use agent_ipc::MarkType;
 use chrono::{Duration, NaiveTime};
+use telemetry_crypto_core::jurisdiction::active_labour_rules;
 
-/// Minutes after the agreed time before reminding.
-pub const MISSING_MARK_GRACE_MIN: i64 = 30;
+/// Minutes after the agreed time before reminding (R38 art. 45.1, PORT-03).
+pub const MISSING_MARK_GRACE_MIN: i64 = active_labour_rules().missing_mark_grace_min as i64;
 /// How long the reminder stays due after the grace period.
 pub const MISSING_MARK_WINDOW_MIN: i64 = 60;
-/// Minutes before the disconnection window.
-pub const DISCONNECTION_NOTICE_MIN: i64 = 30;
+/// Minutes before the disconnection window (R38 art. 45.4, PORT-03).
+pub const DISCONNECTION_NOTICE_MIN: i64 = active_labour_rules().disconnection_notice_min as i64;
 
 /// Parses `HH:MM` or `HH:MM:SS`.
 pub fn parse_time(raw: &str) -> Option<NaiveTime> {
