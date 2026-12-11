@@ -17,6 +17,7 @@ pub use service::AttendanceService;
 
 use agent_ipc::{MarkLocation, MarkType};
 use chrono::{DateTime, Utc};
+use telemetry_crypto_core::jurisdiction::active_labour_rules;
 
 /// Source of "now" for the attendance logic, injectable in tests (no `Utc::now()` in pure logic).
 pub trait Clock: Send + Sync {
@@ -93,12 +94,14 @@ impl AttendanceNotice {
             AttendanceNotice::OfflineMarksSent { count } => {
                 format!("Se enviaron {count} marcas guardadas sin conexión.")
             }
-            AttendanceNotice::CorrectionProposed => {
-                "Tu empleador propuso una corrección. Tienes 48 horas para revisarla.".to_string()
-            }
-            AttendanceNotice::DisconnectionSoon { start } => {
-                format!("En 30 minutos comienza tu desconexión ({start}).")
-            }
+            AttendanceNotice::CorrectionProposed => format!(
+                "Tu empleador propuso una corrección. Tienes {} horas para revisarla.",
+                active_labour_rules().correction_opposition_hours
+            ),
+            AttendanceNotice::DisconnectionSoon { start } => format!(
+                "En {} minutos comienza tu desconexión ({start}).",
+                reminders::DISCONNECTION_NOTICE_MIN
+            ),
         }
     }
 }

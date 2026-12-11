@@ -5,6 +5,7 @@ import type { DataDeletionDto, DataRequestDto } from '../api/types';
 import { Modal } from '../components/Modal';
 import { ConsentHistory } from '../components/ConsentHistory';
 import { useApp } from '../context/AppContext';
+import { LABOUR_RULES } from '../jurisdiction/labourRules';
 
 export const MyDataView: React.FC = () => {
   const { snapshot } = useApp();
@@ -125,7 +126,7 @@ export const MyDataView: React.FC = () => {
 
         <div className="p-3 bg-surface-subtle border border-default rounded-control text-xs text-muted leading-relaxed">
           <span className="font-semibold text-fg">Nota legal: </span>
-          Los registros de asistencia se conservan 5 años por obligación legal (R38 art. 22.1) y no se eliminan antes.
+          Los registros de asistencia se conservan {LABOUR_RULES.historyRetentionYears} años por obligación legal (R38 art. 22.1) y no se eliminan antes.
         </div>
 
         <div className="bg-surface border border-default rounded-card p-4 shadow-sm">

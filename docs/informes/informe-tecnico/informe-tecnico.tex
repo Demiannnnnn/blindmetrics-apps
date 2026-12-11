@@ -15,6 +15,7 @@
 
 \begin{controlversiones}
   \cvfila{0.1.0}{2026-11-27}{raysac}{Versión inicial exhaustiva del informe técnico: arquitectura desacoplada de aplicaciones cliente de escritorio para el registro legal de asistencia laboral bajo la Resolución Exenta N° 38 de la Dirección del Trabajo (R38) y telemetría laboral opcional bajo esquema de conocimiento cero (\emph{Zero-Knowledge}). Documentación completa de los crates \texttt{telemetry-crypto-core}, \texttt{agent-ipc}, daemon de servicio \texttt{agent}, frontend del trabajador \texttt{agent-ui-core} (Tauri 2 + React) y consola de administración \texttt{admin-client-core} (Tauri 2 + React), modelo de datos local SQLite WAL, protocolos criptográficos (Argon2id, X25519, AES-256-GCM, SHA-256 encadenado), 615 pruebas automatizadas, tuberías CI/CD multiplataforma y catálogo integral de diagramas.}
+  \cvfila{0.1.1}{2026-12-11}{raysac}{PORT-03: parámetros legales chilenos (topes, plazos, zona horaria y locale por defecto) centralizados en \texttt{jurisdiction/cl/rules} detrás del tipo neutral \texttt{LabourRules}, en Rust y en ambas aplicaciones TypeScript.}
 \end{controlversiones}
 
 \avisolegalestandar
@@ -367,6 +368,11 @@ Crate de biblioteca sin dependencias de red ni persistencia (\emph{sans-IO}), te
     coincidentes con el RUN del trabajador) y define el verificador \texttt{PinVerifier} que almacena la sal y el hash derivado con Argon2id.
   \item \texttt{rut.rs}: analizador sintáctico y formateador canónico de RUT/RUN chileno con validación del dígito verificador mediante algoritmo Módulo 11.
   \item \texttt{legal.rs}: verificación de integridad y cómputo de hash SHA-256 sobre los documentos legales oficiales versionados.
+  \item \texttt{jurisdiction/}: capa del país (PORT-01..03). \texttt{labour\_rules.rs} define el tipo neutral \texttt{LabourRules}
+    (zona horaria y locale por defecto, tabla con vigencia del máximo semanal, máximo diario, desconexión mínima, plazos de avisos,
+    correcciones, retención, reportes, portal de ex-trabajadores y largo de la nota de ausencia) y \texttt{cl/rules.rs} su instancia
+    chilena \texttt{CL\_RULES} (Ley 21.561, Código del Trabajo y R38), con chequeos de consistencia en tiempo de compilación.
+    Las aplicaciones TypeScript tienen el espejo en \texttt{src/jurisdiction/cl/rules.ts}, consumido vía \texttt{src/jurisdiction/labourRules.ts}.
 \end{itemize}
 
 \subsection{\texttt{worker-client/ipc} (\texttt{agent-ipc})}

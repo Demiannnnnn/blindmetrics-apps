@@ -29,6 +29,7 @@ use chrono::{DateTime, Datelike, Duration, NaiveDate, NaiveDateTime, Utc};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex as StdMutex, MutexGuard, RwLock as StdRwLock};
+use telemetry_crypto_core::jurisdiction::active_labour_rules;
 use telemetry_crypto_core::{
     validate_pin, verify_mark_hash, CanonicalMark, PinPolicyError, PinVerifier,
 };
@@ -44,7 +45,8 @@ pub const LOCATION_TIMEOUT: std::time::Duration = std::time::Duration::from_secs
 const LOOP_TICK: std::time::Duration = std::time::Duration::from_secs(15);
 const MARKS_PER_PAGE: u32 = 50;
 const MAX_DAYS_RANGE: i64 = 62;
-const HISTORY_YEARS: i32 = 5;
+/// Years of history the worker can consult (R38 art. 22.1, PORT-03).
+const HISTORY_YEARS: i32 = active_labour_rules().history_retention_years as i32;
 
 /// Everything the service needs from the outside, injectable in tests.
 pub struct AttendanceDeps {
@@ -1052,7 +1054,7 @@ impl AttendanceService {
         if from < oldest {
             return Err(OpError::new(
                 "INVALID_INPUT",
-                "Puedes consultar hasta 5 años hacia atrás.",
+                format!("Puedes consultar hasta {HISTORY_YEARS} años hacia atrás."),
             ));
         }
         Ok((from, to))

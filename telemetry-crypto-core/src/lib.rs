@@ -16,7 +16,10 @@ pub use backup::*;
 pub use backup_v2::*;
 pub use enrollment::*;
 pub use jurisdiction::cl::rut;
-pub use jurisdiction::{Jurisdiction, JurisdictionId, NationalId, NationalIdError};
+pub use jurisdiction::{
+    active_labour_rules, Jurisdiction, JurisdictionId, LabourRules, NationalId, NationalIdError,
+    WeeklyMaxEntry,
+};
 pub use legal::*;
 pub use payloads::*;
 pub use pin::*;

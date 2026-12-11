@@ -57,6 +57,7 @@ import {
   AlertTriangle,
   FileCheck,
 } from 'lucide-react';
+import { LABOUR_RULES } from '../jurisdiction/labourRules';
 
 const PER_PAGE = 12;
 
@@ -598,7 +599,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <h3 className="text-2xl font-bold text-fg">{pendingCorrectionsCount}</h3>
             </div>
           </div>
-          <span className="text-[11px] text-muted font-medium">Plazo 48 h</span>
+          <span className="text-[11px] text-muted font-medium">Plazo {LABOUR_RULES.correctionOppositionHours} h</span>
         </div>
       </div>
 

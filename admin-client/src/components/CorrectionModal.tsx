@@ -24,6 +24,7 @@ import {
   formatTimezoneLabel,
 } from '../lib/attendance';
 import { describeError } from '../lib/errors';
+import { DEFAULT_TIMEZONE, LABOUR_RULES } from '../jurisdiction/labourRules';
 
 interface CorrectionModalProps {
   isOpen: boolean;
@@ -56,7 +57,7 @@ export const CorrectionModal: React.FC<CorrectionModalProps> = ({
 
   const currentWorker = allWorkers.find(w => w.id === workerId);
   const effectiveTimezone =
-    currentWorker?.timezone || initialWorker?.timezone || workerTimezone || 'America/Santiago';
+    currentWorker?.timezone || initialWorker?.timezone || workerTimezone || DEFAULT_TIMEZONE;
 
   // Initialize form when opening
   useEffect(() => {
@@ -355,10 +356,10 @@ export const CorrectionModal: React.FC<CorrectionModalProps> = ({
           {/* Fixed Statutory Notice */}
           <div className="p-3 bg-info-subtle/50 border border-info/30 rounded-control text-xs text-info space-y-1">
             <p className="font-semibold flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5" /> Plazo de 48 horas (R38 art. 40)
+              <ShieldCheck className="w-3.5 h-3.5" /> Plazo de {LABOUR_RULES.correctionOppositionHours} horas (R38 art. 40)
             </p>
             <p className="text-[11px] leading-relaxed">
-              El trabajador recibirá un correo con esta propuesta y tendrá 48 horas contadas desde el envío del correo para
+              El trabajador recibirá un correo con esta propuesta y tendrá {LABOUR_RULES.correctionOppositionHours} horas contadas desde el envío del correo para
               oponerse. Si no se opone, la corrección se consolidará; si se opone, la marca original
               se mantiene inalterada.
             </p>

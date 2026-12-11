@@ -1,9 +1,13 @@
 //! Country-neutral jurisdiction interfaces and country layers (PORT-01, PORT-02).
 //!
 //! Core code consumes country-specific identifiers through [`Jurisdiction`] and [`NationalId`]
-//! rather than depending directly on a country module such as [`cl::rut`].
+//! rather than depending directly on a country module such as [`cl::rut`], and read legal
+//! limits and deadlines through [`LabourRules`] (PORT-03).
 
 pub mod cl;
+pub mod labour_rules;
+
+pub use labour_rules::{LabourRules, WeeklyMaxEntry};
 
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -99,6 +103,14 @@ impl Jurisdiction {
         Self::Cl
     }
 
+    /// Legal limits, deadlines and defaults of this jurisdiction (PORT-03).
+    #[must_use]
+    pub const fn labour_rules(self) -> &'static LabourRules {
+        match self {
+            Self::Cl => &cl::rules::CL_RULES,
+        }
+    }
+
     /// Parses and validates a national identifier according to this jurisdiction's rules.
     ///
     /// # Errors
@@ -131,6 +143,12 @@ impl Jurisdiction {
         }
         Ok(parsed)
     }
+}
+
+/// Legal parameters of [`Jurisdiction::active`] (PORT-03).
+#[must_use]
+pub const fn active_labour_rules() -> &'static LabourRules {
+    Jurisdiction::active().labour_rules()
 }
 
 /// Parses a national identifier using [`Jurisdiction::active`].

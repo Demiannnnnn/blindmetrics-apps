@@ -55,6 +55,7 @@ import type {
   TelemetryHealthQuery,
   TelemetryHealthResponse,
 } from './types';
+import { DEFAULT_TIMEZONE } from '../jurisdiction/labourRules';
 
 export * from './types';
 
@@ -229,7 +230,7 @@ function demoWorker(
     enrollment_expired: false,
     work_hours_start: '09:00:00',
     work_hours_end: '18:00:00',
-    timezone: 'America/Santiago',
+    timezone: DEFAULT_TIMEZONE,
     created_at: now,
     updated_at: now,
   };

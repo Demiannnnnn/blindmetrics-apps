@@ -18,6 +18,7 @@ import {
   formatR38DateTime,
 } from '../lib/attendance';
 import { describeError } from '../lib/errors';
+import { LABOUR_RULES } from '../jurisdiction/labourRules';
 
 interface CorrectionsListProps {
   workerId?: string;
@@ -87,7 +88,7 @@ export const CorrectionsList: React.FC<CorrectionsListProps> = ({
             <option value="PENDING">Pendientes de respuesta</option>
             <option value="ACCEPTED">Aceptadas</option>
             <option value="OPPOSED">Opuestas por el trabajador</option>
-            <option value="CONSOLIDATED">Consolidadas (48 h)</option>
+            <option value="CONSOLIDATED">Consolidadas ({LABOUR_RULES.correctionOppositionHours} h)</option>
             <option value="WITHDRAWN">Retiradas</option>
           </select>
         </div>
@@ -115,7 +116,7 @@ export const CorrectionsList: React.FC<CorrectionsListProps> = ({
           <div className="bg-surface border border-default rounded-card max-w-md w-full p-6 space-y-4 shadow-xl">
             <h4 className="text-base font-bold text-fg">¿Retirar esta propuesta de corrección?</h4>
             <p className="text-xs text-muted leading-relaxed">
-              La propuesta quedará sin efecto y se cancelará el plazo de 48 horas. La marca original
+              La propuesta quedará sin efecto y se cancelará el plazo de {LABOUR_RULES.correctionOppositionHours} horas. La marca original
               se mantendrá como registro oficial.
             </p>
             <div className="flex justify-end gap-2 pt-2">
@@ -164,7 +165,7 @@ export const CorrectionsList: React.FC<CorrectionsListProps> = ({
                 <th className="py-2.5 px-3">Trabajador</th>
                 <th className="py-2.5 px-3">Motivo</th>
                 <th className="py-2.5 px-3">Estado</th>
-                <th className="py-2.5 px-3">Plazo 48 h</th>
+                <th className="py-2.5 px-3">Plazo {LABOUR_RULES.correctionOppositionHours} h</th>
                 <th className="py-2.5 px-3 text-right">Acción</th>
               </tr>
             </thead>

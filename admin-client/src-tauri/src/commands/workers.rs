@@ -13,7 +13,7 @@ use subtle::ConstantTimeEq;
 use telemetry_crypto_core::enrollment::{
     manifest_commitment, safety_code, EnrollmentManifest, EnrollmentQr,
 };
-use telemetry_crypto_core::jurisdiction::{Jurisdiction, NationalId};
+use telemetry_crypto_core::jurisdiction::{active_labour_rules, Jurisdiction, NationalId};
 use telemetry_crypto_core::{ConsentDescriptions, ConsentFlags};
 
 /// Work modality (`api-contract.md` §11). Closed set: unknown values fail to deserialize.
@@ -542,8 +542,8 @@ pub fn validate_timezone(tz: &str) -> Result<(), CommandError> {
         Ok(())
     } else {
         Err(validation_error(format!(
-            "'{}' is not a valid IANA timezone (e.g. America/Santiago)",
-            tz
+            "'{tz}' is not a valid IANA timezone (e.g. {})",
+            active_labour_rules().default_timezone
         )))
     }
 }
@@ -758,10 +758,8 @@ pub fn validate_schedule_basic(schedule: &ScheduleInput) -> Result<(), CommandEr
 
     if let Some(disc) = &schedule.disconnection {
         let disc_mins = calculate_disconnection_minutes(&disc.start, &disc.end)?;
-        if disc_mins < 12 * 60 {
-            return Err(validation_error(
-                "La desconexión debe ser de al menos 12 horas continuas.",
-            ));
+        if disc_mins < active_labour_rules().min_disconnection_minutes() {
+            return Err(disconnection_too_short_error());
         }
     }
 
@@ -779,6 +777,14 @@ pub fn validate_schedule_basic(schedule: &ScheduleInput) -> Result<(), CommandEr
     Ok(())
 }
 
+/// Minimum continuous disconnection not met (CT art. 152 quáter J, PORT-03).
+fn disconnection_too_short_error() -> CommandError {
+    validation_error(format!(
+        "La desconexión debe ser de al menos {} horas continuas.",
+        active_labour_rules().min_disconnection_hours
+    ))
+}
+
 /// Full schedule validation for a worker with the given modality. CT art. 152 quáter J:
 /// `REMOTE`/`HYBRID` need a disconnection window of at least 12 continuous hours.
 pub fn validate_schedule(
@@ -789,13 +795,14 @@ pub fn validate_schedule(
 
     if work_mode != WorkMode::OnSite {
         let disc = schedule.disconnection.as_ref().ok_or_else(|| {
-            validation_error("Se requiere franja de desconexión (≥ 12 h continuas) para teletrabajo o jornada mixta.")
+            validation_error(format!(
+                "Se requiere franja de desconexión (≥ {} h continuas) para teletrabajo o jornada mixta.",
+                active_labour_rules().min_disconnection_hours
+            ))
         })?;
         let disc_mins = calculate_disconnection_minutes(&disc.start, &disc.end)?;
-        if disc_mins < 12 * 60 {
-            return Err(validation_error(
-                "La desconexión debe ser de al menos 12 horas continuas.",
-            ));
+        if disc_mins < active_labour_rules().min_disconnection_minutes() {
+            return Err(disconnection_too_short_error());
         }
     }
 

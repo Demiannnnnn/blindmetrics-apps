@@ -56,6 +56,7 @@ import { EmployerProfile } from './components/EmployerProfile';
 import { useAutoLock } from './hooks/useAutoLock';
 import { describeError } from './lib/errors';
 import { isBlocked, shouldShowTrialBanner } from './lib/subscription';
+import { DEFAULT_TIMEZONE } from './jurisdiction/labourRules';
 
 type LockStatus = Pick<SubscriptionStatus, 'effective_status' | 'reason' | 'portal_url' | 'support_email'>;
 
@@ -650,7 +651,7 @@ export const App: React.FC = () => {
                 X25519-AES256GCM
               </span>
               <span className="text-muted hidden sm:inline">
-                {selectedWorker?.timezone ?? 'America/Santiago'}
+                {selectedWorker?.timezone ?? DEFAULT_TIMEZONE}
               </span>
             </div>
           </header>
@@ -734,7 +735,7 @@ export const App: React.FC = () => {
                 start: selectedWorker?.workHoursStart ?? '09:00',
                 end: selectedWorker?.workHoursEnd ?? '18:00',
               }}
-              timezone={selectedWorker?.timezone ?? 'America/Santiago'}
+              timezone={selectedWorker?.timezone ?? DEFAULT_TIMEZONE}
               timeRange={timeRange}
             />
           )}

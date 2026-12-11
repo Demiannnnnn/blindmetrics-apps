@@ -22,13 +22,14 @@ use serde::{Deserialize, Deserializer, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use telemetry_crypto_core::attendance::is_canonical_uuid;
+use telemetry_crypto_core::jurisdiction::active_labour_rules;
 
 /// Largest export accepted from the server (RF-ADMIN-16-1).
 pub const MAX_EXPORT_BYTES: usize = 50 * 1024 * 1024;
-/// Range limit of every report (R38 art. 25: "rango hasta 5 años").
-pub const MAX_RANGE_MONTHS: u32 = 60;
-/// Range limit of the Sundays/holidays report (R38 art. 27.3).
-pub const MAX_RANGE_MONTHS_SUNDAYS: u32 = 24;
+/// Range limit of every report (R38 art. 25: "rango hasta 5 años", PORT-03).
+pub const MAX_RANGE_MONTHS: u32 = active_labour_rules().report_max_months;
+/// Range limit of the Sundays/holidays report (R38 art. 27.3, PORT-03).
+pub const MAX_RANGE_MONTHS_SUNDAYS: u32 = active_labour_rules().special_days_report_max_months;
 /// More selected workers than this must use "all workers" (empty selection) instead.
 pub const MAX_SELECTED_WORKERS: usize = 200;
 /// Longest free-text filter (`search`, `job_title`).
@@ -259,7 +260,7 @@ pub fn validate_report_filters(
                 .unwrap_or(NaiveDate::MIN);
             if from_date < earliest {
                 let limit = if months == MAX_RANGE_MONTHS_SUNDAYS {
-                    "24 meses".to_string()
+                    format!("{months} meses")
                 } else {
                     format!("{} años", months / 12)
                 };

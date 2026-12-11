@@ -32,6 +32,7 @@ import {
 import { nationalId } from '../jurisdiction/nationalId';
 import { describeError } from '../lib/errors';
 import { CHILEAN_REGIONS, formatAddress } from '../lib/employer';
+import { DEFAULT_LOCALE, LABOUR_RULES } from '../jurisdiction/labourRules';
 
 export { CHILEAN_REGIONS, formatAddress };
 
@@ -680,7 +681,7 @@ export const EmployerProfile: React.FC<{ onProfileUpdated?: () => void }> = ({ o
             </h2>
             <p className="text-xs text-muted leading-relaxed max-w-2xl">
               Conforme al art. 45.1 de la Resolución Exenta N°38 de la Dirección del Trabajo, el sistema genera
-              alertas por correo electrónico transcurridos <strong>30 minutos</strong> desde la hora de inicio o término
+              alertas por correo electrónico transcurridos <strong>{LABOUR_RULES.missingMarkGraceMin} minutos</strong> desde la hora de inicio o término
               pactada sin que se haya registrado la marcación respectiva. La alerta se remite al trabajador con copia al
               empleador.
             </p>
@@ -763,10 +764,10 @@ export const EmployerProfile: React.FC<{ onProfileUpdated?: () => void }> = ({ o
                 {incidents.map(inc => (
                   <tr key={inc.id} className="hover:bg-surface-subtle/50 transition-colors">
                     <td className="py-2.5 px-3 font-mono text-fg whitespace-nowrap">
-                      {new Date(inc.started_at).toLocaleString('es-CL')}
+                      {new Date(inc.started_at).toLocaleString(DEFAULT_LOCALE)}
                     </td>
                     <td className="py-2.5 px-3 font-mono text-muted whitespace-nowrap">
-                      {inc.ended_at ? new Date(inc.ended_at).toLocaleString('es-CL') : 'En curso'}
+                      {inc.ended_at ? new Date(inc.ended_at).toLocaleString(DEFAULT_LOCALE) : 'En curso'}
                     </td>
                     <td className="py-2.5 px-3 text-fg leading-relaxed">{inc.description}</td>
                   </tr>

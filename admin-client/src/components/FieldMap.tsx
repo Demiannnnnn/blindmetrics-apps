@@ -16,6 +16,7 @@ import {
   isDemoMode,
 } from '../api/tauri-bridge';
 import { LIGHT_THEME_COLORS } from '../hooks/useThemeColors';
+import { DEFAULT_TIMEZONE } from '../jurisdiction/labourRules';
 
 /** Map tiles and Leaflet popups are always light: fixed light-theme palette for contrast. */
 const MAP = LIGHT_THEME_COLORS;
@@ -97,7 +98,7 @@ export const FieldMap: React.FC<FieldMapProps> = ({
   workerName,
   workerRole,
   workHours,
-  timezone = 'America/Santiago',
+  timezone = DEFAULT_TIMEZONE,
   timeRange,
 }) => {
   // RF-ADMIN-06-1 & DoD 1: Block view completely for OFFICE workers

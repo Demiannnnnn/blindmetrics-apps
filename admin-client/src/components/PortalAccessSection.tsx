@@ -15,6 +15,7 @@ import {
   portalAccessErrorMessage,
   portalAccessState,
 } from '../lib/portalAccess';
+import { DEFAULT_TIMEZONE } from '../jurisdiction/labourRules';
 
 interface PortalAccessSectionProps {
   worker: WorkerResponse;
@@ -34,7 +35,7 @@ export const PortalAccessSection: React.FC<PortalAccessSectionProps> = ({ worker
     ? formatPortalAccessUntil(worker.portal_access_until, worker.timezone)
     : null;
   const emailError = portalAccessEmailError(email);
-  const tzLabel = worker.timezone || 'America/Santiago';
+  const tzLabel = worker.timezone || DEFAULT_TIMEZONE;
 
   const fail = (e: unknown) => setError(portalAccessErrorMessage(e) ?? describeError(e));
 

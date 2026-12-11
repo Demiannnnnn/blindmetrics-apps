@@ -41,6 +41,7 @@ import { MarkDetailDrawer } from './MarkDetailDrawer';
 import { CorrectionModal } from './CorrectionModal';
 import { CorrectionsList } from './CorrectionsList';
 import { AbsenceModal, AbsenceModalMode, CurrentAbsence } from './AbsenceModal';
+import { DEFAULT_TIMEZONE } from '../jurisdiction/labourRules';
 
 interface AttendanceDaysProps {
   initialWorkerId?: string;
@@ -151,7 +152,7 @@ export const AttendanceDays: React.FC<AttendanceDaysProps> = ({
 
   const selectedWorker = workers.find(w => w.id === selectedWorkerId);
   const dayTimezone = (day: DaySummary) =>
-    day.timezone || selectedWorker?.timezone || 'America/Santiago';
+    day.timezone || selectedWorker?.timezone || DEFAULT_TIMEZONE;
 
   /** Current qualification of a day: the server summary, completed with this session's saves. */
   const currentAbsence = (day: DaySummary): CurrentAbsence | null => {

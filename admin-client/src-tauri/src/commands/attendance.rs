@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use telemetry_crypto_core::attendance::{
     is_canonical_uuid, verify_mark_hash, CanonicalMark, MarkLocation, MarkSource, MarkType,
 };
+use telemetry_crypto_core::jurisdiction::active_labour_rules;
 
 // ============================================================================
 // DTOs & Domain Types
@@ -279,7 +280,7 @@ pub struct ProposeCorrectionInput {
     /// Original mark timestamp for local validation of harm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub original_mark_ts: Option<String>,
-    /// Worker's time zone (e.g. "America/Santiago"). Defaults to "America/Santiago".
+    /// Worker's IANA time zone. Defaults to the jurisdiction's default time zone (PORT-03).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timezone: Option<String>,
 }
@@ -303,8 +304,16 @@ pub const R38_ABBREVIATIONS: [&str; 14] = [
     "POSTN", "S.A", "VAC",
 ];
 
-/// Maximum length of the absence note (api-contract §9.4 v3.1).
-pub const ABSENCE_NOTE_MAX_CHARS: usize = 300;
+/// Maximum length of the absence note (api-contract §9.4 v3.1, PORT-03).
+pub const ABSENCE_NOTE_MAX_CHARS: usize = active_labour_rules().absence_note_max_chars;
+
+/// Parses the worker's IANA time zone, falling back to the jurisdiction's default (PORT-03).
+fn worker_timezone(timezone: Option<&str>) -> Tz {
+    timezone
+        .and_then(|tz| tz.parse().ok())
+        .or_else(|| active_labour_rules().default_timezone.parse().ok())
+        .unwrap_or(Tz::UTC)
+}
 
 /// Absence qualified by the employer (`PUT /attendance/absences` response, api-contract §9.4 v3.1).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -335,7 +344,7 @@ pub struct SetAbsenceInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
     /// Worker's IANA time zone, only for the local "not in the future" check (never sent).
-    /// Defaults to `America/Santiago`.
+    /// Defaults to the jurisdiction's default time zone (PORT-03).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timezone: Option<String>,
 }
@@ -441,13 +450,8 @@ pub fn validate_correction_input_at(
         }
     }
 
-    // Worker's time zone (defaults to America/Santiago)
-    let tz: Tz = form
-        .timezone
-        .as_deref()
-        .unwrap_or("America/Santiago")
-        .parse()
-        .unwrap_or(chrono_tz::America::Santiago);
+    // Worker's time zone (defaults to the jurisdiction's, PORT-03)
+    let tz = worker_timezone(form.timezone.as_deref());
 
     // Proposed timestamp must be valid RFC 3339
     let proposed_dt = DateTime::parse_from_rfc3339(form.proposed_ts.trim()).map_err(|_| {
@@ -529,12 +533,7 @@ pub fn validate_absence_input_at(
 
     let date = NaiveDate::parse_from_str(form.date.trim(), "%Y-%m-%d")
         .map_err(|_| CommandError::validation("La fecha debe tener formato AAAA-MM-DD."))?;
-    let tz: Tz = form
-        .timezone
-        .as_deref()
-        .unwrap_or("America/Santiago")
-        .parse()
-        .unwrap_or(chrono_tz::America::Santiago);
+    let tz = worker_timezone(form.timezone.as_deref());
     if date > now.with_timezone(&tz).date_naive() {
         return Err(CommandError::validation(
             "No puedes calificar una ausencia en una fecha futura.",
@@ -566,9 +565,9 @@ pub fn validate_absence_input_at(
         None | Some("") => None,
         Some(note) => {
             if note.chars().count() > ABSENCE_NOTE_MAX_CHARS {
-                return Err(CommandError::validation(
-                    "La nota no puede superar los 300 caracteres.",
-                ));
+                return Err(CommandError::validation(format!(
+                    "La nota no puede superar los {ABSENCE_NOTE_MAX_CHARS} caracteres."
+                )));
             }
             Some(note.to_string())
         }

@@ -10,15 +10,17 @@ import type {
   CorrectionKind,
   CorrectionStatus,
 } from '../api/types';
+import { DEFAULT_LOCALE, DEFAULT_TIMEZONE, LABOUR_RULES } from '../jurisdiction/labourRules.ts';
 
 /**
- * Formats a date in Chilean R38 official format: dd/mm/aa (e.g. 11/10/26).
+ * Formats a date in Chilean R38 official format: dd/mm/aa (e.g. 11/10/26). The single date
+ * formatter of the admin app (PORT-03): other modules import it instead of copying it.
  */
-export function formatR38Date(isoOrDate: string | Date, timezone = 'America/Santiago'): string {
+export function formatR38Date(isoOrDate: string | Date, timezone = DEFAULT_TIMEZONE): string {
   try {
     const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
     if (isNaN(d.getTime())) return typeof isoOrDate === 'string' ? isoOrDate : '—';
-    const formatter = new Intl.DateTimeFormat('es-CL', {
+    const formatter = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
       timeZone: timezone,
       day: '2-digit',
       month: '2-digit',
@@ -43,11 +45,11 @@ export function formatR38DayDate(day: string): string {
 /**
  * Formats a date in full year: dd/mm/yyyy.
  */
-export function formatR38DateFull(isoOrDate: string | Date, timezone = 'America/Santiago'): string {
+export function formatR38DateFull(isoOrDate: string | Date, timezone = DEFAULT_TIMEZONE): string {
   try {
     const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
     if (isNaN(d.getTime())) return typeof isoOrDate === 'string' ? isoOrDate : '—';
-    const formatter = new Intl.DateTimeFormat('es-CL', {
+    const formatter = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
       timeZone: timezone,
       day: '2-digit',
       month: '2-digit',
@@ -62,11 +64,11 @@ export function formatR38DateFull(isoOrDate: string | Date, timezone = 'America/
 /**
  * Formats a time in Chilean R38 second-precision: hh:mm:ss (e.g. 09:00:00).
  */
-export function formatR38Time(isoOrDate: string | Date, timezone = 'America/Santiago'): string {
+export function formatR38Time(isoOrDate: string | Date, timezone = DEFAULT_TIMEZONE): string {
   try {
     const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
     if (isNaN(d.getTime())) return typeof isoOrDate === 'string' ? isoOrDate : '—';
-    const formatter = new Intl.DateTimeFormat('es-CL', {
+    const formatter = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
       timeZone: timezone,
       hour: '2-digit',
       minute: '2-digit',
@@ -82,7 +84,7 @@ export function formatR38Time(isoOrDate: string | Date, timezone = 'America/Sant
 /**
  * Formats date and time: dd/mm/aa hh:mm:ss.
  */
-export function formatR38DateTime(isoOrDate: string | Date, timezone = 'America/Santiago'): string {
+export function formatR38DateTime(isoOrDate: string | Date, timezone = DEFAULT_TIMEZONE): string {
   return `${formatR38Date(isoOrDate, timezone)} ${formatR38Time(isoOrDate, timezone)}`;
 }
 
@@ -226,7 +228,7 @@ export const ATTENDANCE_ALERTS: Readonly<Record<string, AttendanceAlertInfo>> = 
   MISSING_START: {
     label: 'Entrada no registrada',
     tone: 'danger',
-    hint: 'No hay marca de inicio de jornada en un día con jornada pactada (en el tablero: 30 minutos después de la hora pactada).',
+    hint: `No hay marca de inicio de jornada en un día con jornada pactada (en el tablero: ${LABOUR_RULES.missingMarkGraceMin} minutos después de la hora pactada).`,
   },
   MISSING_END: {
     label: 'Salida no registrada',
@@ -266,7 +268,7 @@ export const ATTENDANCE_ALERTS: Readonly<Record<string, AttendanceAlertInfo>> = 
   PENDING_CORRECTIONS: {
     label: 'Corrección pendiente',
     tone: 'info',
-    hint: 'Hay correcciones propuestas que esperan la respuesta del trabajador (plazo de 48 horas).',
+    hint: `Hay correcciones propuestas que esperan la respuesta del trabajador (plazo de ${LABOUR_RULES.correctionOppositionHours} horas).`,
   },
   NO_RECEIPT_EMAIL: {
     label: 'Sin correo para comprobantes',
@@ -284,9 +286,9 @@ export const ATTENDANCE_ALERTS: Readonly<Record<string, AttendanceAlertInfo>> = 
     hint: 'La hora del equipo del trabajador difiere de la del servidor.',
   },
   DAILY_MAX_EXCEEDED: {
-    label: 'Supera máximo diario de 10 horas',
+    label: `Supera máximo diario de ${LABOUR_RULES.dailyMaxHours} horas`,
     tone: 'warning',
-    hint: 'La jornada pactada supera 10 horas efectivas en algún día.',
+    hint: `La jornada pactada supera ${LABOUR_RULES.dailyMaxHours} horas efectivas en algún día.`,
   },
   WEEKLY_MAX_EXCEEDED: {
     label: 'Supera máximo semanal legal',
@@ -358,7 +360,7 @@ export interface CorrectionValidationResult {
  */
 export function getDateStringInTimezone(
   dateOrIso: Date | string,
-  timezone = 'America/Santiago',
+  timezone = DEFAULT_TIMEZONE,
 ): string {
   try {
     const d = typeof dateOrIso === 'string' ? new Date(dateOrIso) : dateOrIso;
@@ -392,12 +394,12 @@ export function getDateStringInTimezone(
 export function validateCorrectionForm(
   input: CorrectionValidationInput,
   now = new Date(),
-  timezone = 'America/Santiago',
+  timezone = DEFAULT_TIMEZONE,
 ): CorrectionValidationResult {
   const errors: Record<string, string> = {};
   let reasonCode: string | undefined;
 
-  const tz = input.timezone || timezone || 'America/Santiago';
+  const tz = input.timezone || timezone || DEFAULT_TIMEZONE;
 
   if (!input.confirmNoHarm) {
     errors.confirmNoHarm = 'Debes confirmar que la corrección no perjudica al trabajador.';
@@ -491,7 +493,7 @@ export function effectiveTs(mark: MarkTimes): string {
 }
 
 /** Local date (`YYYY-MM-DD`) of the mark's effective time in the worker's time zone. */
-export function effectiveLocalDate(mark: MarkTimes, timezone = 'America/Santiago'): string {
+export function effectiveLocalDate(mark: MarkTimes, timezone = DEFAULT_TIMEZONE): string {
   return getDateStringInTimezone(effectiveTs(mark), timezone);
 }
 
@@ -508,7 +510,7 @@ export function sortMarksByEffective<T extends MarkTimes>(marks: T[]): T[] {
  */
 export function groupMarksByEffectiveDay<T extends MarkTimes>(
   marks: T[],
-  timezone = 'America/Santiago',
+  timezone = DEFAULT_TIMEZONE,
 ): Record<string, T[]> {
   const groups: Record<string, T[]> = {};
   for (const mark of sortMarksByEffective(marks)) {
@@ -548,7 +550,7 @@ export const R38_ABBREVIATIONS: ReadonlyArray<{ code: string; meaning: string }>
   { code: 'VAC', meaning: 'Vacaciones' },
 ];
 
-export const ABSENCE_NOTE_MAX_CHARS = 300;
+export const ABSENCE_NOTE_MAX_CHARS = LABOUR_RULES.absenceNoteMaxChars;
 
 export const ABSENCE_KIND_LABELS: Record<AbsenceType, string> = {
   JUSTIFIED: 'Ausencia justificada',
@@ -590,7 +592,7 @@ export function describeDayStatus(
 export function canQualifyAbsence(
   day: Pick<DaySummary, 'date' | 'attended' | 'absence' | 'agreed' | 'marks'>,
   now = new Date(),
-  timezone = 'America/Santiago',
+  timezone = DEFAULT_TIMEZONE,
 ): boolean {
   if (day.date > getDateStringInTimezone(now, timezone)) return false;
   if (day.absence) return true;
@@ -607,7 +609,7 @@ export interface AbsenceFormInput {
 /**
  * Local mirror of the absence form rules (the Rust command validates again): a kind must be
  * chosen explicitly, the abbreviation must be official and not contradict the kind, the note is
- * at most 300 characters and "Injustificada" needs an explicit confirmation.
+ * at most `ABSENCE_NOTE_MAX_CHARS` characters and "Injustificada" needs an explicit confirmation.
  */
 export function validateAbsenceForm(input: AbsenceFormInput): Record<string, string> {
   const errors: Record<string, string> = {};
@@ -623,7 +625,7 @@ export function validateAbsenceForm(input: AbsenceFormInput): Record<string, str
     }
   }
   if ([...(input.note?.trim() ?? '')].length > ABSENCE_NOTE_MAX_CHARS) {
-    errors.note = 'La nota no puede superar los 300 caracteres.';
+    errors.note = `La nota no puede superar los ${ABSENCE_NOTE_MAX_CHARS} caracteres.`;
   }
   if (input.kind === 'UNJUSTIFIED' && !input.confirmUnjustified) {
     errors.confirmUnjustified =
@@ -727,7 +729,7 @@ function matchesZoned(
  *
  * Rules:
  * - Precision: exact seconds ('...Z').
- * - Nonexistent wall-clock hours (e.g. spring-forward daylight saving gap) throw an Error in es-CL.
+ * - Nonexistent wall-clock hours (e.g. spring-forward daylight saving gap) throw an Error (in Spanish).
  * - Ambiguous wall-clock hours (e.g. fall-back daylight saving overlap) resolve to the first occurrence
  *   chronologically (the earlier UTC instant).
  * - Supported time formats: HH:mm:ss, HH:mm, or H:mm:ss.
@@ -736,9 +738,9 @@ function matchesZoned(
 export function zonedLocalToUtcIso(
   date: string,
   time: string,
-  timezone = 'America/Santiago',
+  timezone = DEFAULT_TIMEZONE,
 ): string {
-  const tz = timezone?.trim() || 'America/Santiago';
+  const tz = timezone?.trim() || DEFAULT_TIMEZONE;
 
   if (!date || !date.trim()) {
     throw new Error('Debes indicar la fecha.');
@@ -822,21 +824,13 @@ export function zonedLocalToUtcIso(
 }
 
 /**
- * Returns a human-readable label in es-CL for a timezone (RF-ADMIN-18-4).
+ * Returns a human-readable label for a timezone (RF-ADMIN-18-4); country names come from the
+ * jurisdiction (PORT-03).
  */
-export function formatTimezoneLabel(timezone = 'America/Santiago'): string {
-  const tz = timezone?.trim() || 'America/Santiago';
-  switch (tz) {
-    case 'America/Santiago':
-      return 'Hora de Chile continental (America/Santiago)';
-    case 'America/Punta_Arenas':
-      return 'Hora de Magallanes (America/Punta_Arenas)';
-    case 'Pacific/Easter':
-      return 'Hora de Rapa Nui (Pacific/Easter)';
-    case 'UTC':
-      return 'Tiempo Universal Coordinado (UTC)';
-    default:
-      return tz;
-  }
+export function formatTimezoneLabel(timezone = DEFAULT_TIMEZONE): string {
+  const tz = timezone?.trim() || DEFAULT_TIMEZONE;
+  const label = LABOUR_RULES.timezoneLabels[tz];
+  if (label) return label;
+  return tz === 'UTC' ? 'Tiempo Universal Coordinado (UTC)' : tz;
 }
 

@@ -8,28 +8,11 @@ import type {
   RecentRejectionWorker,
   TelemetryHealthResponse,
 } from '../api/types';
+import { DEFAULT_TIMEZONE } from '../jurisdiction/labourRules.ts';
+import { formatR38Date } from './attendance.ts';
 
 /**
- * Formats a date in Chilean R38 official format: dd/mm/aa (e.g. 25/10/26).
- */
-export function formatR38Date(isoOrDate: string | Date, timezone = 'America/Santiago'): string {
-  try {
-    const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
-    if (isNaN(d.getTime())) return typeof isoOrDate === 'string' ? isoOrDate : '—';
-    const formatter = new Intl.DateTimeFormat('es-CL', {
-      timeZone: timezone,
-      day: '2-digit',
-      month: '2-digit',
-      year: '2-digit',
-    });
-    return formatter.format(d).replace(/-/g, '/');
-  } catch {
-    return typeof isoOrDate === 'string' ? isoOrDate : '—';
-  }
-}
-
-/**
- * Calculates a human-readable relative time string in es-CL (e.g. "hace 25 h", "hace 3 días").
+ * Calculates a human-readable relative time string in Spanish (e.g. "hace 25 h", "hace 3 días").
  */
 export function formatRelativeTime(iso: string | null, now = Date.now()): string {
   if (!iso) return 'nunca';
@@ -68,7 +51,7 @@ export function formatRejectionDecision(decision: ConsentRejectionDecision | str
  */
 export function formatRejectionDetail(
   worker: RecentRejectionWorker,
-  timezone = 'America/Santiago'
+  timezone = DEFAULT_TIMEZONE
 ): string {
   const decisionText = formatRejectionDecision(worker.decision);
   const dateText = formatR38Date(worker.decided_at, timezone);
@@ -147,7 +130,7 @@ export function TelemetryHealthAlerts(props: TelemetryHealthAlertsProps): React.
     expandedRejections,
     onToggleRejections,
     onOpenWorker,
-    timezone = 'America/Santiago',
+    timezone = DEFAULT_TIMEZONE,
     now = Date.now(),
   } = props;
 
