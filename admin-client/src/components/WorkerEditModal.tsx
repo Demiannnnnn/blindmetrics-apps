@@ -11,6 +11,7 @@ import {
 } from '../api/tauri-bridge';
 import { ianaTimezones, isValidTimezone } from './consentCategories';
 import { nationalId } from '../jurisdiction/nationalId';
+import { DEFAULT_TIMEZONE } from '../jurisdiction/labourRules';
 
 interface WorkerEditModalProps {
   worker: WorkerItem;
@@ -30,7 +31,7 @@ export const WorkerEditModal: React.FC<WorkerEditModalProps> = ({ worker, onClos
   const [role, setRole] = useState<'OFFICE' | 'FIELD'>(worker.role);
   const [art22Exempt, setArt22Exempt] = useState(worker.art22Exempt);
   const [locationCause, setLocationCause] = useState('');
-  const [timezone, setTimezone] = useState(worker.timezone || 'America/Santiago');
+  const [timezone, setTimezone] = useState(worker.timezone || DEFAULT_TIMEZONE);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +69,7 @@ export const WorkerEditModal: React.FC<WorkerEditModalProps> = ({ worker, onClos
       return setError('Ingrese un correo personal válido.');
     }
     if (timezone && !isValidTimezone(timezone)) {
-      return setError('Zona horaria IANA inválida (p. ej. America/Santiago).');
+      return setError(`Zona horaria IANA inválida (p. ej. ${DEFAULT_TIMEZONE}).`);
     }
     if (role === 'OFFICE' && locationRequested) {
       return setError(

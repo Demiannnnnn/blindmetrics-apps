@@ -20,6 +20,7 @@ import type {
   VerificationResult,
   WindowScreenHint,
 } from './types';
+import { DEFAULT_TIMEZONE } from '../jurisdiction/labourRules';
 
 const isDemo = import.meta.env.VITE_DEMO_MODE === 'true';
 
@@ -66,7 +67,7 @@ let demoSnapshot: AppSnapshot = {
   },
   work_hours_start: '09:00',
   work_hours_end: '18:00',
-  timezone: 'America/Santiago',
+  timezone: DEFAULT_TIMEZONE,
   worker_name: 'Juan Pérez (Demo)',
   organization: 'Acme SpA (Demo)',
   queue_size: 0,

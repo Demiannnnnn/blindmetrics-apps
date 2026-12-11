@@ -26,6 +26,7 @@ import {
 } from './consentCategories';
 import { nationalId } from '../jurisdiction/nationalId';
 import { validateScheduleInput } from '../lib/schedule';
+import { DEFAULT_TIMEZONE } from '../jurisdiction/labourRules';
 
 interface CreateWorkerModalProps {
   organization: string;
@@ -80,7 +81,7 @@ export const CreateWorkerModal: React.FC<CreateWorkerModalProps> = ({
   // 5. Código de vinculación
   const [ttlHours, setTtlHours] = useState(24);
   const [timezone, setTimezone] = useState(
-    () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Santiago',
+    () => Intl.DateTimeFormat().resolvedOptions().timeZone || DEFAULT_TIMEZONE,
   );
 
   // States
@@ -182,7 +183,7 @@ export const CreateWorkerModal: React.FC<CreateWorkerModalProps> = ({
       return 'La vigencia del código debe estar entre 1 y 72 horas.';
     }
     if (timezone && !isValidTimezone(timezone)) {
-      return 'Zona horaria IANA inválida (p. ej. America/Santiago).';
+      return `Zona horaria IANA inválida (p. ej. ${DEFAULT_TIMEZONE}).`;
     }
 
     return null;

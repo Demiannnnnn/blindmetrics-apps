@@ -27,6 +27,7 @@ import {
   sortMarksByEffective,
 } from '../lib/attendance';
 import { describeError } from '../lib/errors';
+import { DEFAULT_LOCALE } from '../jurisdiction/labourRules';
 
 interface AttendanceBoardProps {
   onSelectWorker: (workerId: string) => void;
@@ -131,7 +132,7 @@ export const AttendanceBoard: React.FC<AttendanceBoardProps> = ({
 
           <div className="flex items-center gap-3">
             <span className="text-[11px] text-muted font-mono">
-              Actualizado: {lastRefreshed.toLocaleTimeString('es-CL')}
+              Actualizado: {lastRefreshed.toLocaleTimeString(DEFAULT_LOCALE)}
             </span>
             <button
               onClick={() => loadData(false)}

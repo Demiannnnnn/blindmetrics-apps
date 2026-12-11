@@ -14,6 +14,7 @@ import type {
   TodayView,
   WorkerSchedule,
 } from '../api/types';
+import { LABOUR_RULES } from '../jurisdiction/labourRules.ts';
 
 // ---------------------------------------------------------------------------------------------
 // Dates and times in the worker's timezone
@@ -500,7 +501,7 @@ export function selectBanner(snap: BannerInput | null | undefined): BannerView |
       return {
         kind,
         tone: 'info',
-        message: 'Tu empleador propuso una corrección. Tienes 48 horas para revisarla.',
+        message: `Tu empleador propuso una corrección. Tienes ${LABOUR_RULES.correctionOppositionHours} horas para revisarla.`,
         actionLabel: 'Revisar',
         action: 'RECORDS',
       };
@@ -683,7 +684,7 @@ export function daysBetween(from: string, to: string): number {
 /** Server day summaries are available for at most 62 days per query (`api-contract.md` §9.2). */
 export const MAX_SUMMARY_DAYS = 62;
 
-/** Error of a custom range, or null: valid dates, from ≤ to, not in the future, ≤ 5 years back. */
+/** Error of a custom range, or null: valid dates, from ≤ to, not in the future, within the retention period. */
 export function customRangeError(range: DateRange, today: string): string | null {
   const from = parseKey(range.from);
   const to = parseKey(range.to);
@@ -691,8 +692,9 @@ export function customRangeError(range: DateRange, today: string): string | null
   if (!from || !to || !t) return 'Elige una fecha inicial y una final.';
   if (from.getTime() > to.getTime()) return 'La fecha inicial debe ser anterior a la final.';
   if (to.getTime() > t.getTime()) return 'La fecha final no puede ser posterior a hoy.';
-  const oldest = new Date(Date.UTC(t.getUTCFullYear() - 5, t.getUTCMonth(), t.getUTCDate()));
-  if (from.getTime() < oldest.getTime()) return 'Puedes consultar hasta 5 años hacia atrás.';
+  const years = LABOUR_RULES.historyRetentionYears;
+  const oldest = new Date(Date.UTC(t.getUTCFullYear() - years, t.getUTCMonth(), t.getUTCDate()));
+  if (from.getTime() < oldest.getTime()) return `Puedes consultar hasta ${years} años hacia atrás.`;
   return null;
 }
 
@@ -761,7 +763,10 @@ export function correctionStatusLabel(status: CorrectionStatus): { label: string
     case 'OPPOSED':
       return { label: 'Te opusiste: se mantiene tu marca original', tone: 'muted' };
     case 'CONSOLIDATED':
-      return { label: 'Consolidada (sin respuesta en 48 horas)', tone: 'info' };
+      return {
+        label: `Consolidada (sin respuesta en ${LABOUR_RULES.correctionOppositionHours} horas)`,
+        tone: 'info',
+      };
     case 'WITHDRAWN':
       return { label: 'Retirada por tu empleador', tone: 'muted' };
     default:

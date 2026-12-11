@@ -13,6 +13,7 @@ import type {
   ReportPeriod,
   ReportWorkplace,
 } from '../api/types';
+import { DEFAULT_LOCALE, LABOUR_RULES } from '../jurisdiction/labourRules.ts';
 import { nationalId } from '../jurisdiction/nationalId.ts';
 
 /** Menu entry id: the five server reports plus the emailed daily report. */
@@ -42,9 +43,9 @@ export const PERIOD_LABELS: Record<ReportPeriod, string> = {
   last_month: 'Mes anterior',
 };
 
-/** Range limit per report in months (R38 arts. 25 and 27.3). */
-export const MAX_RANGE_MONTHS = 60;
-export const MAX_RANGE_MONTHS_SUNDAYS = 24;
+/** Range limit per report in months (R38 arts. 25 and 27.3, PORT-03). */
+export const MAX_RANGE_MONTHS = LABOUR_RULES.reportMaxMonths;
+export const MAX_RANGE_MONTHS_SUNDAYS = LABOUR_RULES.specialDaysReportMaxMonths;
 export const MAX_SELECTED_WORKERS = 200;
 export const MAX_TEXT_FILTER_CHARS = 100;
 
@@ -53,7 +54,9 @@ export function maxRangeMonths(report: ReportKind): number {
 }
 
 export function rangeLimitLabel(report: ReportKind): string {
-  return report === 'sundays-holidays' ? '24 meses' : '5 años';
+  return report === 'sundays-holidays'
+    ? `${MAX_RANGE_MONTHS_SUNDAYS} meses`
+    : `${MAX_RANGE_MONTHS / 12} años`;
 }
 
 /** Form state of the filters panel (all filters visible at once, any order). */
@@ -249,9 +252,9 @@ function fold(value: string): string {
     .toLowerCase();
 }
 
-/** Alphabetical order by name (es-CL collation, accents ignored). */
+/** Alphabetical order by name (jurisdiction locale collation, accents ignored). */
 export function sortWorkerOptions(options: ReportWorkerOption[]): ReportWorkerOption[] {
-  return [...options].sort((a, b) => a.name.localeCompare(b.name, 'es-CL', { sensitivity: 'base' }));
+  return [...options].sort((a, b) => a.name.localeCompare(b.name, DEFAULT_LOCALE, { sensitivity: 'base' }));
 }
 
 /** Options matching `query` by name (accent/case-insensitive) or national ID (with or without punctuation). */
@@ -275,7 +278,7 @@ export function uniqueJobTitles(options: ReportWorkerOption[]): string[] {
     const title = (o.jobTitle ?? '').trim();
     if (title) set.add(title);
   }
-  return [...set].sort((a, b) => a.localeCompare(b, 'es-CL', { sensitivity: 'base' }));
+  return [...set].sort((a, b) => a.localeCompare(b, DEFAULT_LOCALE, { sensitivity: 'base' }));
 }
 
 export const EXPORT_LABELS: Record<'xlsx' | 'pdf' | 'docx', string> = {

@@ -19,12 +19,13 @@ import {
   effectiveTs,
   deviceTimeDiffers,
 } from '../lib/attendance';
+import { DEFAULT_TIMEZONE } from '../jurisdiction/labourRules';
 
 interface MarkDetailDrawerProps {
   mark: AttendanceMark | null;
   onClose: () => void;
   onProposeCorrection?: (mark: AttendanceMark) => void;
-  /** Worker's IANA time zone for display (defaults to America/Santiago). */
+  /** Worker's IANA time zone for display (defaults to the jurisdiction's). */
   timezone?: string;
 }
 
@@ -54,7 +55,7 @@ export const MarkDetailDrawer: React.FC<MarkDetailDrawerProps> = ({
     }
   };
 
-  const tz = timezone || 'America/Santiago';
+  const tz = timezone || DEFAULT_TIMEZONE;
   // v3.1 (RF-ADMIN-17-1): the time that counts; the hash keeps using the canonical fields.
   const effective = effectiveTs(mark);
   const showDeviceTime = deviceTimeDiffers(mark);

@@ -61,6 +61,7 @@ import {
   calculateWeeklyTotalHours,
   formatMinutes,
 } from '../lib/schedule';
+import { DEFAULT_TIMEZONE } from '../jurisdiction/labourRules';
 
 interface WorkerDetailModalProps {
   worker: WorkerItem;
@@ -539,7 +540,7 @@ export const WorkerDetailModal: React.FC<WorkerDetailModalProps> = ({
                                           {MARK_TYPE_SHORT[m.type] || m.type}{' '}
                                           {formatR38Time(
                                             effectiveTs(m),
-                                            d.timezone || initial.timezone || 'America/Santiago',
+                                            d.timezone || initial.timezone || DEFAULT_TIMEZONE,
                                           )}
                                         </span>
                                       ))

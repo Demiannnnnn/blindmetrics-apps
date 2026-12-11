@@ -1,10 +1,10 @@
 // admin-client/src/lib/portalAccess.ts — ex-worker portal access (TASK-ADMIN-20, API TASK-27, R38 art. 22.1).
 // Pure module: imported by the UI and by node tests (only erasable TypeScript here).
 
-/** Days the API keeps a granted portal access (ATTENDANCE.md §11.5). */
-export const PORTAL_ACCESS_DAYS = 90;
+import { DEFAULT_LOCALE, DEFAULT_TIMEZONE, LABOUR_RULES } from '../jurisdiction/labourRules.ts';
 
-const DEFAULT_TIMEZONE = 'America/Santiago';
+/** Days the API keeps a granted portal access (ATTENDANCE.md §11.5, R38 art. 22.1, PORT-03). */
+export const PORTAL_ACCESS_DAYS = LABOUR_RULES.exWorkerPortalDays;
 
 /** Same rule as `validate_personal_email` in the Rust core: trimmed, ≤ 254 chars, one `@`, dotted domain. */
 export function portalAccessEmailError(raw: string): string | null {
@@ -49,19 +49,19 @@ export function portalAccessState(
 
 function isValidTz(tz: string): boolean {
   try {
-    new Intl.DateTimeFormat('es-CL', { timeZone: tz });
+    new Intl.DateTimeFormat(DEFAULT_LOCALE, { timeZone: tz });
     return true;
   } catch {
     return false;
   }
 }
 
-/** `dd/mm/yyyy, hh:mm` in the worker's time zone (es-CL), falling back to America/Santiago. */
+/** `dd/mm/yyyy, hh:mm` in the worker's time zone, falling back to the jurisdiction's default. */
 export function formatPortalAccessUntil(iso: string, timezone?: string | null): string {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return iso;
   const tz = timezone && isValidTz(timezone) ? timezone : DEFAULT_TIMEZONE;
-  const parts = new Intl.DateTimeFormat('es-CL', {
+  const parts = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
     timeZone: tz,
     day: '2-digit',
     month: '2-digit',

@@ -12,6 +12,7 @@ import type {
   ScheduleInput,
   WorkMode,
 } from '../api/types';
+import { LABOUR_RULES, weeklyMaxHoursOn } from '../jurisdiction/labourRules.ts';
 
 export const WEEKDAY_NAMES: Record<number, string> = {
   1: 'Lunes',
@@ -32,10 +33,10 @@ export const JOURNEY_TYPE_LABELS: Record<JourneyType, string> = {
   PART_TIME: 'Jornada parcial',
 };
 
-/** Daily ordinary maximum (hours, ATT-11). */
-export const DAILY_MAX_HOURS = 10;
-/** Minimum continuous disconnection for REMOTE/HYBRID workers (hours). */
-export const MIN_DISCONNECTION_HOURS = 12;
+/** Daily ordinary maximum (hours, ATT-11, PORT-03). */
+export const DAILY_MAX_HOURS = LABOUR_RULES.dailyMaxHours;
+/** Minimum continuous disconnection for REMOTE/HYBRID workers (hours, PORT-03). */
+export const MIN_DISCONNECTION_HOURS = LABOUR_RULES.minDisconnectionHours;
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -113,8 +114,8 @@ export function formatMinutes(minutes: number): string {
 }
 
 /**
- * Legal weekly maximum in force on a date (ATT-11): 44 h until 2026-04-25, 42 h from
- * 2026-04-26, 40 h from 2028-04-26. Without a date, today's.
+ * Legal weekly maximum in force on a date (ATT-11), from the jurisdiction's table with validity
+ * dates (PORT-03). Without a date, today's.
  */
 export function getWeeklyLegalMaxHours(effectiveDate?: string | Date): number {
   let dateStr: string;
@@ -125,9 +126,7 @@ export function getWeeklyLegalMaxHours(effectiveDate?: string | Date): number {
   } else {
     dateStr = effectiveDate.toISOString().slice(0, 10);
   }
-  if (dateStr <= '2026-04-25') return 44;
-  if (dateStr < '2028-04-26') return 42;
-  return 40;
+  return weeklyMaxHoursOn(dateStr);
 }
 
 /** Disconnection window length in minutes (it may cross midnight). */
@@ -139,7 +138,7 @@ export function calculateDisconnectionHours(start: string, end: string): number 
   return calculateDisconnectionMinutes(start, end) / 60;
 }
 
-/** CT art. 152 quáter J: ≥ 12 continuous hours for REMOTE/HYBRID workers. */
+/** CT art. 152 quáter J: ≥ `MIN_DISCONNECTION_HOURS` continuous hours for REMOTE/HYBRID workers. */
 export function validateDisconnection(
   disconnection: DisconnectionWindow | null | undefined,
 ): { valid: boolean; hours: number; error?: string } {
@@ -159,7 +158,7 @@ export function validateDisconnection(
     return {
       valid: false,
       hours,
-      error: `La desconexión debe ser de al menos 12 horas continuas (actual: ${formatMinutes(hours * 60)}).`,
+      error: `La desconexión debe ser de al menos ${MIN_DISCONNECTION_HOURS} horas continuas (actual: ${formatMinutes(hours * 60)}).`,
     };
   }
   return { valid: true, hours };
@@ -167,7 +166,7 @@ export function validateDisconnection(
 
 /**
  * Non-blocking legal warnings of an agreed schedule (ATT-11, R38 art. 45.2): more than
- * 10 h in a day, or more than the weekly maximum in force on `effectiveDate`.
+ * the daily maximum in a day, or more than the weekly maximum in force on `effectiveDate`.
  */
 export function getScheduleWarnings(
   days: ScheduleDay[],
