@@ -12,6 +12,7 @@ import {
 import { ianaTimezones, isValidTimezone } from './consentCategories';
 import { nationalId } from '../jurisdiction/nationalId';
 import { DEFAULT_TIMEZONE } from '../jurisdiction/labourRules';
+import { EXEMPTION_LABEL } from '../jurisdiction/cl/labels';
 
 interface WorkerEditModalProps {
   worker: WorkerItem;
@@ -247,7 +248,7 @@ export const WorkerEditModal: React.FC<WorkerEditModalProps> = ({ worker, onClos
                 onChange={e => setArt22Exempt(e.target.checked)}
                 className="rounded-sm accent-accent"
               />
-              <span>Excluido de limitación de jornada (art. 22 inc. 2°)</span>
+              <span>{EXEMPTION_LABEL}</span>
             </label>
           </div>
 

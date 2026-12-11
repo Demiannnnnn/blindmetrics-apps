@@ -15,6 +15,7 @@ import type {
   WorkerSchedule,
 } from '../api/types';
 import { LABOUR_RULES } from '../jurisdiction/labourRules.ts';
+import { BREAK_NAME, BREAK_NAME_CAPITALIZED, EXEMPT_NOTICE } from '../jurisdiction/cl/labels.ts';
 
 // ---------------------------------------------------------------------------------------------
 // Dates and times in the worker's timezone
@@ -179,15 +180,15 @@ export const MARK_ORDER: MarkType[] = ['WORKDAY_START', 'BREAK_START', 'BREAK_EN
 
 const MARK_TYPE_LABELS: Record<MarkType, string> = {
   WORKDAY_START: 'Entrada',
-  BREAK_START: 'Inicio de colación',
-  BREAK_END: 'Término de colación',
+  BREAK_START: `Inicio de ${BREAK_NAME}`,
+  BREAK_END: `Término de ${BREAK_NAME}`,
   WORKDAY_END: 'Salida',
 };
 
 const MARK_ACTION_LABELS: Record<MarkType, string> = {
   WORKDAY_START: 'Marcar entrada',
-  BREAK_START: 'Iniciar colación',
-  BREAK_END: 'Terminar colación',
+  BREAK_START: `Iniciar ${BREAK_NAME}`,
+  BREAK_END: `Terminar ${BREAK_NAME}`,
   WORKDAY_END: 'Marcar salida',
 };
 
@@ -378,7 +379,7 @@ export function dayStateLabel(view: TodayView | null | undefined, timeZone?: str
   }
   if (state === 'ON_BREAK') {
     const br = [...rows].reverse().find((r) => r.type === 'BREAK_START');
-    return br ? `En colación desde ${formatTimeCl(br.ts, timeZone)}` : 'En colación';
+    return br ? `En ${BREAK_NAME} desde ${formatTimeCl(br.ts, timeZone)}` : `En ${BREAK_NAME}`;
   }
   return 'Fuera de jornada';
 }
@@ -609,7 +610,7 @@ export function attendanceErrorMessage(err: { code: string; message: string; ret
     case 'PIN_NOT_SET':
       return 'Crea tu PIN de asistencia antes de continuar.';
     case 'ATTENDANCE_EXEMPT':
-      return 'Tu contrato no está sujeto a control de jornada (art. 22 del Código del Trabajo). No necesitas marcar.';
+      return EXEMPT_NOTICE;
     case 'SERVICE_NOT_RUNNING':
     case 'IO_ERROR':
     case 'TIMEOUT':
@@ -861,7 +862,7 @@ export function scheduleWeekRows(schedule: WorkerSchedule): ScheduleWeekRow[] {
     if (!day) return { weekday, name, hours: 'Descanso', breakText: '', works: false };
     const overnight = shortClock(day.end) < shortClock(day.start) ? ' (termina al día siguiente)' : '';
     const breakText =
-      day.break_start && day.break_end ? `Colación ${shortClock(day.break_start)} – ${shortClock(day.break_end)}` : '';
+      day.break_start && day.break_end ? `${BREAK_NAME_CAPITALIZED} ${shortClock(day.break_start)} – ${shortClock(day.break_end)}` : '';
     return {
       weekday,
       name,

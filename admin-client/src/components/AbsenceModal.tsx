@@ -14,6 +14,7 @@ import {
   validateAbsenceForm,
 } from '../lib/attendance';
 import { describeError } from '../lib/errors';
+import { ABBREVIATIONS_SOURCE } from '../jurisdiction/cl/labels';
 
 export type AbsenceModalMode = 'qualify' | 'remove';
 
@@ -236,7 +237,7 @@ export const AbsenceModal: React.FC<AbsenceModalProps> = ({
                 ))}
               </select>
               <span className="text-[10px] text-muted block">
-                Abreviaturas oficiales de la Res. Ex. N°38, art. 28.
+                Abreviaturas oficiales de la {ABBREVIATIONS_SOURCE}.
               </span>
             </div>
 

@@ -178,3 +178,22 @@ test('effective_ts: a server day is shown as that same local date (no UTC shift)
   assert.equal(formatR38DayDate('2026-10-09'), '09/10/26');
   assert.equal(formatR38DayDate('2026-01-01'), '01/01/26');
 });
+
+// PORT-04: the TS abbreviations mirror the single Rust source (`telemetry-crypto-core`).
+import { readFileSync } from 'node:fs';
+import { CONTRADICTING_ABBREVIATION } from '../src/jurisdiction/cl/r38.ts';
+
+test('absences (PORT-04): TS abbreviations and contradiction rule match the Rust catalog', () => {
+  const src = readFileSync(
+    new URL('../../telemetry-crypto-core/src/jurisdiction/cl/r38.rs', import.meta.url),
+    'utf8',
+  );
+  const start = src.indexOf('pub const CL_R38_ABBREVIATIONS');
+  const body = src.slice(src.indexOf('= [', start) + 3, src.indexOf('];', start));
+  const rustCodes = [...body.matchAll(/"([^"]*)"/g)].map(m => m[1]);
+  assert.deepEqual(R38_ABBREVIATIONS.map(a => a.code), rustCodes);
+  assert.match(src, /justified_only: &\["A\.J"\]/);
+  assert.match(src, /unjustified_only: &\["A\.I\."\]/);
+  assert.equal(CONTRADICTING_ABBREVIATION.JUSTIFIED, 'A.I.');
+  assert.equal(CONTRADICTING_ABBREVIATION.UNJUSTIFIED, 'A.J');
+});

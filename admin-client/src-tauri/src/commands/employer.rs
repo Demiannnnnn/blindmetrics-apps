@@ -2,72 +2,35 @@
 //!
 //! Enforces:
 //! * Employer national ID validation via `telemetry_crypto_core::jurisdiction` (PORT-02).
-//! * Chilean regions: closed set of the 16 official regions.
+//! * Regions: closed set of the official regions of the active jurisdiction (PORT-04,
+//!   `telemetry_crypto_core::jurisdiction::cl::regions`).
 //! * Strict length bounds (PLAT-02: no fake data).
 //! * Exempt from subscription blocks for read (`employer_get`) (BILL-04).
 
 use crate::client::{get_api_client, AdminApiClient};
 use crate::commands::CommandError;
 use serde::{Deserialize, Serialize};
-use telemetry_crypto_core::jurisdiction::{Jurisdiction, NationalId};
+use telemetry_crypto_core::jurisdiction::{active_regions, Jurisdiction, NationalId, RegionError};
 
-/// The 16 official administrative regions of Chile.
-pub const OFFICIAL_REGIONS: [&str; 16] = [
-    "Región de Arica y Parinacota",
-    "Región de Tarapacá",
-    "Región de Antofagasta",
-    "Región de Atacama",
-    "Región de Coquimbo",
-    "Región de Valparaíso",
-    "Región Metropolitana de Santiago",
-    "Región del Libertador General Bernardo O'Higgins",
-    "Región del Maule",
-    "Región de Ñuble",
-    "Región del Biobío",
-    "Región de La Araucanía",
-    "Región de Los Ríos",
-    "Región de Los Lagos",
-    "Región de Aysén del General Carlos Ibáñez del Campo",
-    "Región de Magallanes y de la Antártica Chilena",
-];
-
-/// Validates a region string against the 16 official regions of Chile.
-/// Normalizes aliases and missing prefixes to the official name.
+/// Validates a region against the official regions of the active jurisdiction (PORT-04) and
+/// normalizes aliases and missing prefixes to the official name.
 pub fn validate_region(region: &str) -> Result<String, CommandError> {
-    let trimmed = region.trim();
-    if trimmed.is_empty() {
-        return Err(CommandError::validation(
-            "Debes seleccionar una región oficial de Chile.",
-        ));
-    }
-    // Exact match (case-insensitive)
-    if let Some(&official) = OFFICIAL_REGIONS
-        .iter()
-        .find(|&&r| r.eq_ignore_ascii_case(trimmed))
-    {
-        return Ok(official.to_string());
-    }
-    // Common aliases for Santiago Metropolitan Region
-    if trimmed.eq_ignore_ascii_case("Región Metropolitana")
-        || trimmed.eq_ignore_ascii_case("Metropolitana")
-        || trimmed.eq_ignore_ascii_case("RM")
-    {
-        return Ok("Región Metropolitana de Santiago".to_string());
-    }
-    // Match without "Región de" or "Región del"
-    for &official in &OFFICIAL_REGIONS {
-        let stripped = official
-            .strip_prefix("Región del ")
-            .or_else(|| official.strip_prefix("Región de "))
-            .unwrap_or(official);
-        if stripped.eq_ignore_ascii_case(trimmed) {
-            return Ok(official.to_string());
-        }
-    }
-
-    Err(CommandError::validation(format!(
-        "La región '{trimmed}' no es válida. Debe ser una de las 16 regiones oficiales de Chile."
-    )))
+    let regions = active_regions();
+    regions
+        .normalize(region)
+        .map(str::to_string)
+        .map_err(|err| match err {
+            RegionError::Empty => CommandError::validation(format!(
+                "Debes seleccionar una región oficial de {}.",
+                regions.country_name
+            )),
+            RegionError::Unknown => CommandError::validation(format!(
+                "La región '{}' no es válida. Debe ser una de las {} regiones oficiales de {}.",
+                region.trim(),
+                regions.len(),
+                regions.country_name
+            )),
+        })
 }
 
 /// Address structure used for employer headquarters and workplaces (api-contract §11).

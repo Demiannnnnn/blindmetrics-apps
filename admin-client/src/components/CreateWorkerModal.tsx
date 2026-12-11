@@ -27,6 +27,7 @@ import {
 import { nationalId } from '../jurisdiction/nationalId';
 import { validateScheduleInput } from '../lib/schedule';
 import { DEFAULT_TIMEZONE } from '../jurisdiction/labourRules';
+import { EXEMPTION_LABEL_WITH_CODE } from '../jurisdiction/cl/labels';
 
 interface CreateWorkerModalProps {
   organization: string;
@@ -425,7 +426,7 @@ export const CreateWorkerModal: React.FC<CreateWorkerModalProps> = ({
                 />
                 <div>
                   <span className="font-semibold">
-                    Excluido de limitación de jornada (art. 22 inc. 2° del Código del Trabajo)
+                    {EXEMPTION_LABEL_WITH_CODE}
                   </span>
                   <p className="text-[11px] text-muted">
                     Los trabajadores del art. 22 no tienen registro de asistencia ni jornada pactada.

@@ -11,6 +11,8 @@ import type {
   CorrectionStatus,
 } from '../api/types';
 import { DEFAULT_LOCALE, DEFAULT_TIMEZONE, LABOUR_RULES } from '../jurisdiction/labourRules.ts';
+import { CONTRADICTING_ABBREVIATION, R38_ABBREVIATIONS } from '../jurisdiction/cl/r38.ts';
+import { ABBREVIATIONS_SOURCE, BREAK_NAME, BREAK_NAME_CAPITALIZED } from '../jurisdiction/cl/labels.ts';
 
 /**
  * Formats a date in Chilean R38 official format: dd/mm/aa (e.g. 11/10/26). The single date
@@ -115,7 +117,7 @@ export const ATTENDANCE_STATE_LABELS: Record<
     className: 'bg-success-subtle text-success border-success/30',
   },
   ON_BREAK: {
-    label: 'En colación',
+    label: `En ${BREAK_NAME}`,
     className: 'bg-warning-subtle text-warning border-warning/30',
   },
   OFF: {
@@ -136,15 +138,15 @@ export const ATTENDANCE_STATE_LABELS: Record<
 export const MARK_TYPE_LABELS: Record<MarkType, string> = {
   WORKDAY_START: 'Inicio de jornada',
   WORKDAY_END: 'Término de jornada',
-  BREAK_START: 'Inicio de colación',
-  BREAK_END: 'Término de colación',
+  BREAK_START: `Inicio de ${BREAK_NAME}`,
+  BREAK_END: `Término de ${BREAK_NAME}`,
 };
 
 export const MARK_TYPE_SHORT: Record<MarkType, string> = {
   WORKDAY_START: 'Entrada',
   WORKDAY_END: 'Salida',
-  BREAK_START: 'Colación inicio',
-  BREAK_END: 'Colación fin',
+  BREAK_START: `${BREAK_NAME_CAPITALIZED} inicio`,
+  BREAK_END: `${BREAK_NAME_CAPITALIZED} fin`,
 };
 
 export const MARK_SOURCE_LABELS: Record<MarkSource, string> = {
@@ -532,23 +534,8 @@ export function deviceTimeDiffers(mark: Pick<AttendanceMark, 'server_ts' | 'devi
 // Absence qualification (contract v3.1, R38 arts. 27.1 and 28 g, RF-ADMIN-17-3)
 // ============================================================================
 
-/** Official abbreviations of R38 art. 28 g, in the order of the resolution, with their meaning. */
-export const R38_ABBREVIATIONS: ReadonlyArray<{ code: string; meaning: string }> = [
-  { code: 'A.I.', meaning: 'Ausencia injustificada' },
-  { code: 'A.J', meaning: 'Ausencia justificada' },
-  { code: 'AT', meaning: 'Atraso' },
-  { code: 'C.T.', meaning: 'Cambio de turno' },
-  { code: 'D.E.J.', meaning: 'Distribución excepcional de jornada' },
-  { code: 'H.E.', meaning: 'Horas extraordinarias' },
-  { code: 'J.O.', meaning: 'Jornada ordinaria' },
-  { code: 'L.M.', meaning: 'Licencia médica' },
-  { code: 'P.G.R', meaning: 'Permiso con goce de remuneraciones' },
-  { code: 'PREN.', meaning: 'Prenatal' },
-  { code: 'P.S.G.R.', meaning: 'Permiso sin goce de remuneraciones' },
-  { code: 'POSTN', meaning: 'Postnatal' },
-  { code: 'S.A', meaning: 'Salida anticipada' },
-  { code: 'VAC', meaning: 'Vacaciones' },
-];
+// R38 catalogs live in the Chilean jurisdiction layer (PORT-04); re-exported for compatibility.
+export { R38_ABBREVIATIONS, REPORT_MENU, JOURNEY_TYPE_LABELS } from '../jurisdiction/cl/r38.ts';
 
 export const ABSENCE_NOTE_MAX_CHARS = LABOUR_RULES.absenceNoteMaxChars;
 
@@ -568,7 +555,7 @@ export function abbreviationMeaning(code: string | null | undefined): string | n
  * (`A.I.` is never offered for a justified absence, nor `A.J` for an unjustified one).
  */
 export function abbreviationsForKind(kind: AbsenceType): ReadonlyArray<{ code: string; meaning: string }> {
-  const contradicting = kind === 'JUSTIFIED' ? 'A.I.' : 'A.J';
+  const contradicting = CONTRADICTING_ABBREVIATION[kind];
   return R38_ABBREVIATIONS.filter(a => a.code !== contradicting);
 }
 
@@ -619,7 +606,7 @@ export function validateAbsenceForm(input: AbsenceFormInput): Record<string, str
   const abbr = input.abbreviation?.trim();
   if (abbr) {
     if (!abbreviationMeaning(abbr)) {
-      errors.abbreviation = 'La abreviatura no está en la lista oficial (Res. Ex. N°38, art. 28).';
+      errors.abbreviation = `La abreviatura no está en la lista oficial (${ABBREVIATIONS_SOURCE}).`;
     } else if (input.kind && !abbreviationsForKind(input.kind).some(a => a.code === abbr)) {
       errors.abbreviation = 'La abreviatura contradice la calificación elegida.';
     }

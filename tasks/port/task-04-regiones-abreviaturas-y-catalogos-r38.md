@@ -1,6 +1,6 @@
 # TASK-PORT-04 — Unificar regiones, abreviaturas R38 y vocabulario laboral en `jurisdiction/cl`
 
-**Estado:** ⬜ pendiente · **Prioridad:** P2 · **Depende de:** PORT-03 · **Esfuerzo:** S
+**Estado:** ✅ terminada · **Prioridad:** P2 · **Depende de:** PORT-03 · **Esfuerzo:** S
 
 ## Contexto
 Auditoría: [`docs/md/portabilidad-auditoria.md`](../../docs/md/portabilidad-auditoria.md) §2 y §4. Existen catálogos
@@ -42,4 +42,24 @@ chilenos duplicados (y en el caso de las regiones, divergentes) entre Rust y Typ
   (`employer.test.mjs`, `absences-effective-time.test.mjs`, `reports.test.mjs`, `cargo test --workspace`).
 
 ## Reporte
-_(lo completa el implementador)_
+- **Resumen:** Regiones y abreviaturas oficiales quedan con una sola fuente en Rust: `telemetry-crypto-core/src/jurisdiction/cl/{regions.rs,r38.rs}` (`CL_REGIONS`, `CL_ABSENCE_CODES`), detrás de los tipos neutrales `jurisdiction::AdministrativeRegions` y `jurisdiction::AbsenceCodeCatalog` (`Jurisdiction::regions()` / `absence_codes()`, `active_regions()` / `active_absence_codes()`). `employer.rs` y `attendance.rs` ya no definen listas locales (se eliminaron `OFFICIAL_REGIONS` y `R38_ABBREVIATIONS`). En TS, `admin-client/src/jurisdiction/cl/{regions.ts,r38.ts,labels.ts}` y `worker-client/src/jurisdiction/cl/labels.ts` concentran regiones, `formatAddress`, abreviaturas, menú de reportes art. 27, etiquetas de `JourneyType`, `colación`, exención art. 22 y autoridad laboral; `lib/employer.ts`, `lib/attendance.ts`, `lib/reports.ts` y `lib/schedule.ts` los reexportan. Sin cambios de valores, textos visibles ni campos HTTP.
+- **Archivos:**
+  - `telemetry-crypto-core/src/jurisdiction/{mod.rs,regions.rs,absence_codes.rs,cl/mod.rs,cl/regions.rs,cl/r38.rs}`
+  - `admin-client/src-tauri/src/commands/{employer.rs,attendance.rs}`
+  - `admin-client/src/jurisdiction/cl/{regions.ts,r38.ts,labels.ts}`, `admin-client/src/lib/{employer.ts,attendance.ts,reports.ts,schedule.ts}`, 7 componentes (`AbsenceModal`, `AttendanceDays`, `CreateWorkerModal`, `EmployeeCard`, `LegalReports`, `WorkerDetailModal`, `WorkerEditModal`); `admin-client/test/{employer.test.mjs,absences-effective-time.test.mjs}`
+  - `worker-client/src/jurisdiction/cl/labels.ts`, `worker-client/src/lib/attendance.ts`, `worker-client/src/views/AttendanceView.tsx`
+- **Comandos:**
+  - `cargo fmt --all --check`: ✅ (local)
+  - `cargo clippy -p telemetry-crypto-core --all-targets -- -D warnings`: ✅ (local)
+  - `cargo test -p telemetry-crypto-core`: ✅ 72 + 10 + 17 passed (incluye 11 tests nuevos de `cl::regions`, `cl::r38` y `jurisdiction`)
+  - `cargo clippy --workspace` / `cargo test --workspace`: los crates Tauri no compilan en el entorno del agente sin GTK/WebKit (no se instalaron, AGENTS.md §8); la evidencia es el CI "Quality Gates (Linux)" del PR.
+  - `cd admin-client && npm ci && npm run build && npm test`: ✅ 148/148 (3 nuevos)
+  - `cd worker-client && npm ci && npm run build && npm test`: ✅ 52/52
+- **Decisiones:**
+  - Los mensajes de error de `validate_region` y de la abreviatura se arman con `country_name`, `len()` y `source` del catálogo; el texto resultante es idéntico al anterior.
+  - El formulario TS sigue ofreciendo nombres cortos (sin "Región de"/"Región del"); Rust los normaliza al nombre oficial. El test de paridad lee `CL_OFFICIAL_REGIONS` y `CL_R38_ABBREVIATIONS` del `.rs` y compara la lista oficial, los nombres cortos y la regla de contradicción `A.I.`/`A.J`.
+  - `JOURNEY_TYPE_LABELS` se movió desde `lib/schedule.ts` a `cl/r38.ts` (art. 25.1 e) y se reexporta desde `schedule.ts` y `attendance.ts`.
+  - Textos legales largos de `TermsGate`, `LegalDocumentsPanel`, `EmployerProfile`, `CorrectionModal` y `ScheduleEditor` que nombran a la DT quedaron como estaban: son párrafos legales completos, no etiquetas reutilizables.
+  - Rama `dev-agents/port-04`: `dev/port-04` no se puede crear porque existe la rama `dev`.
+- **Pendientes / bloqueos:** Ninguno en código. `docs/md/portabilidad-auditoria.md` sigue describiendo el estado previo (documento protegido, no se tocó).
+- **Desviaciones del contrato:** Ninguna.
