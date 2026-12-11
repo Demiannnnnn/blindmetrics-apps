@@ -55,8 +55,9 @@ jobs:
         # Las dependencias se compilan optimizadas (Argon2 y PBKDF2 dominan el tiempo de los tests);
         # el código mutado sigue en perfil dev.
         # Exit codes de cargo-mutants: 2 = hay sobrevivientes y 3 = hay timeouts; ambos son
-        # resultados normales que se revisan contra docs/md/mutation-baseline.md. 1 (uso) o 4 (la
-        # línea base sin mutar no compila o sus tests fallan) sí hacen fallar el job.
+        # resultados normales que se revisan contra docs/md/mutation-baseline.md. Cualquier otro código
+        # (1 = uso, 4 = la línea base sin mutar no compila o sus tests fallan, u otro error) hace
+        # fallar el job.
         env:
           PACKAGE: ${{ matrix.package }}
         run: |
@@ -71,7 +72,10 @@ jobs:
               echo "- $kind: $(wc -l < "mutants.out/$kind.txt" 2>/dev/null || echo 0)"
             done
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$code" -eq 1 ] || [ "$code" -eq 4 ]; then exit "$code"; fi
+          case "$code" in
+            0|2|3) ;;
+            *) exit "$code" ;;
+          esac
 
       - name: Upload mutants.out
         if: always()
