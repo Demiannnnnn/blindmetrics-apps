@@ -272,7 +272,13 @@ cd ../worker-client && npm test && npm run build
 
 # Verificación de integridad de diagramas y documentación para humanos
 ./docs/build-docs.sh --check
+
+# Pruebas de mutación (herramienta del equipo, no dependencia; resultados en docs/md/mutation-baseline.md)
+cargo install cargo-mutants --locked
+cargo mutants -j 2 --timeout 120 -p telemetry-crypto-core
 ```
+
+**Pruebas de mutación (TASK-QA-01):** `telemetry-crypto-core` detecta el 96,1 % de los mutantes y `agent-ipc` el 91,8 % (2026-12-11). Los que sobreviven están clasificados en [`docs/md/mutation-baseline.md`](docs/md/mutation-baseline.md). En GitHub se corren a mano con el workflow `mutation.yml`.
 
 ---
 

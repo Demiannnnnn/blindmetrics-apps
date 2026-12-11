@@ -28,3 +28,7 @@ worker-client/src-tauri/binaries/
 docs/informes/**/*.pdf
 docs/informes/**/*.docx
 
+
+# Salida de cargo-mutants (TASK-QA-01)
+mutants.out/
+mutants.out.old/

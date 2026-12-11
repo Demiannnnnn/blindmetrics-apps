@@ -1,6 +1,6 @@
 # TASK-QA-01 — Mutation testing: ¿los tests detectan errores de verdad?
 
-**Estado:** ⬜ · **Depende de:** DOCOPS-01 · **Decisión del dueño:** 2026-11-27 · **Modelo:** código
+**Estado:** ✅ (Rust; TypeScript pendiente) · **Depende de:** DOCOPS-01 · **Decisión del dueño:** 2026-11-27 · **Modelo:** código
 
 ## Por qué
 Si el agente que implementa también escribe los tests, estos pueden validar lo que el código hace y no lo
@@ -36,4 +36,24 @@ falle; un mutante que sobrevive ("missed") es un hueco real en los tests.
   commit aparte `fix:` explicado en el Reporte).
 
 ## Reporte
-_(completar)_
+**2026-12-11, rama `dev/qa-01`.** Detalle completo en [`docs/md/mutation-baseline.md`](../../docs/md/mutation-baseline.md).
+
+| Paquete | Línea base | Final | Sobreviven |
+|---|---:|---:|---:|
+| `telemetry-crypto-core` | 78,6 % | **96,1 %** | 16 |
+| `agent-ipc` | 67,2 % | **91,8 %** | 5 |
+
+- **Config:** se reutilizó `.cargo/mutants.toml` de la rama `dev-agents/qa-01` (commit `b5500ec`), sin cambios de
+  alcance. De esa rama no se tomó la parte de Stryker (configs y devDependencies en los clientes): queda pendiente.
+- **Tests nuevos (42):** `telemetry-crypto-core/tests/mutation_validation_test.rs` (17),
+  `telemetry-crypto-core/tests/mutation_secrets_test.rs` (10), `worker-client/ipc/tests/mutation_ipc_test.rs` (15).
+  Cada uno sale de un requisito (dominio, spec o documentación del módulo); ninguno cambia asserts existentes.
+- **Sobrevivientes:** 17 equivalentes o inalcanzables, 3 en código de macOS/Windows que no compila en Linux y 1
+  por costo (`backup.rs:145`, exigiría PBKDF2 con 10 000 000 iteraciones). Todos clasificados en el documento.
+- **Lógica de producción:** sin cambios; no apareció un error real, así que no hay commit `fix:`.
+- **Workflow:** `.github/workflows/mutation.yml`, solo `workflow_dispatch`, sube `mutants.out` como artefacto.
+- **Pendiente:** `agent` y `admin-client-core` necesitan GTK/WebKitGTK y no compilaron en el equipo de esta
+  medición; se miden con `mutation.yml` (que solo se puede lanzar cuando el archivo esté en la rama por
+  defecto). Stryker para `admin-client` y `worker-client` no se hizo: instalar sus devDependencies
+  requiere visto bueno. Ambos quedan como tareas humanas en `task-pending-raysac`.
+- **Docs:** `informe-pruebas` (sección de mutación y brecha P-02), `README.md` y `AGENTS.md` §11.

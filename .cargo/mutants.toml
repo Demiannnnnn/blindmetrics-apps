@@ -5,7 +5,7 @@
 # bandeja, notificaciones, llavero), capa Tauri sin lógica propia, pruebas contra API real y los
 # archivos de pruebas.
 #
-# Uso (desde la raíz del repo; ver AGENTS.md §9b):
+# Uso (desde la raíz del repo; ver AGENTS.md §11 y docs/md/mutation-baseline.md):
 #   env -u CARGO_TARGET_DIR cargo mutants -j 2 --timeout 120 -p telemetry-crypto-core
 #   env -u CARGO_TARGET_DIR cargo mutants -j 2 --timeout 120 -p agent
 #   env -u CARGO_TARGET_DIR cargo mutants -j 2 --timeout 120 -p agent-ipc
