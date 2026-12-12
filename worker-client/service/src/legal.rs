@@ -14,7 +14,8 @@ pub const WORKER_TERMS: &str = include_str!("../../../docs/md/legal/terminos-tra
 pub const PRIVACY_POLICY: &str = include_str!("../../../docs/md/legal/politica-privacidad.md");
 
 /// Wire name of the worker terms in `POST /workers/me/terms-acceptance`.
-pub const WORKER_TERMS_DOCUMENT: &str = "WORKER_TERMS";
+pub const WORKER_TERMS_DOCUMENT: &str =
+    telemetry_crypto_core::jurisdiction::cl::legal::WORKER_TERMS.id;
 
 /// Version and hash of one embedded document.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -81,15 +82,8 @@ pub fn matches_embedded(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use telemetry_crypto_core::jurisdiction::cl::legal as cl_legal;
     use telemetry_crypto_core::legal::find_placeholders;
-
-    // The same file `build.rs` includes: the build-time copy of the LEG-06 rule.
-    mod build_rule {
-        include!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/build_support/placeholders.rs"
-        ));
-    }
 
     #[test]
     fn test_legal_embedded_documents_have_version_and_hash() {
@@ -121,18 +115,19 @@ mod tests {
     }
 
     #[test]
-    fn test_legal_build_rs_placeholder_rule_matches_crypto_core_on_real_files() {
-        // LEG-06: build.rs cannot depend on the crate, so it carries a minimal copy of the rule.
-        // Both must find exactly the same placeholders in the real texts.
-        for text in [WORKER_TERMS, PRIVACY_POLICY] {
-            assert_eq!(build_rule::find_placeholders(text), find_placeholders(text));
+    fn test_legal_embedded_texts_are_the_manifest_files() {
+        // build.rs checks the files of the manifest; they must be the texts this binary embeds.
+        let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for (spec, embedded) in [
+            (cl_legal::WORKER_TERMS, WORKER_TERMS),
+            (cl_legal::PRIVACY_POLICY, PRIVACY_POLICY),
+        ] {
+            let on_disk = std::fs::read_to_string(spec.path_from(&repo_root)).unwrap();
+            assert_eq!(on_disk, embedded, "{}", spec.file_name);
         }
-        let sample = "[ ] [x] [link](u) [RUT] [N] [MIENTRAS NO EXISTA:] [minúscula] […]";
-        assert_eq!(
-            build_rule::find_placeholders(sample),
-            find_placeholders(sample)
-        );
-        // Today the texts still carry owner placeholders, so a release build must fail.
-        assert!(!build_rule::find_placeholders(WORKER_TERMS).is_empty());
+        assert_eq!(WORKER_TERMS_DOCUMENT, "WORKER_TERMS");
+        // LEG-06: build.rs uses this same rule; today the texts still carry owner placeholders,
+        // so a release build must fail.
+        assert!(!find_placeholders(WORKER_TERMS).is_empty());
     }
 }

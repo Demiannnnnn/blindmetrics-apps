@@ -1,13 +1,13 @@
 use std::path::Path;
 
-include!("build_support/placeholders.rs");
+use telemetry_crypto_core::jurisdiction::cl::legal::{
+    LegalDocumentSpec, PRIVACY_POLICY, WORKER_TERMS,
+};
+use telemetry_crypto_core::legal::find_placeholders;
 
 /// Legal texts embedded by `src/legal.rs` (LEG-04). A release build fails while they still contain
 /// owner placeholders (LEG-06).
-const LEGAL_TEXTS: [&str; 2] = [
-    "../../docs/md/legal/terminos-trabajador.md",
-    "../../docs/md/legal/politica-privacidad.md",
-];
+const LEGAL_TEXTS: [LegalDocumentSpec; 2] = [WORKER_TERMS, PRIVACY_POLICY];
 
 /// Server URL the agent is built for. The agent only talks to the owner's server, so the URL is
 /// fixed at compile time (from the `TELEMETRY_API_URL` environment variable or `worker-client/service/.env`) and
@@ -52,8 +52,9 @@ fn main() {
 
 /// LEG-06: never ship legal texts with `[RUT]`-style placeholders of `docs/md/legal/README.md`.
 fn check_legal_texts(manifest_dir: &Path, release: bool) {
-    for relative in LEGAL_TEXTS {
-        let path = manifest_dir.join(relative);
+    let repo_root = manifest_dir.join("../..");
+    for spec in LEGAL_TEXTS {
+        let path = spec.path_from(&repo_root);
         println!("cargo:rerun-if-changed={}", path.display());
         if !release {
             continue;
