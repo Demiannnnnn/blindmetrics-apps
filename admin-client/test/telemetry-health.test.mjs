@@ -12,9 +12,8 @@ import {
   formatWithoutDataAlertLabel,
   formatRejectionsAlertLabel,
   resolveWorkerFromAlert,
-  TelemetryHealthAlerts,
-  renderTelemetryHealthAlerts,
 } from '../src/lib/telemetryHealth.ts';
+import { TelemetryHealthAlerts, renderTelemetryHealthAlerts } from '../src/components/TelemetryHealthAlerts.ts';
 
 test('telemetry health: formatWithoutDataAlertLabel handles counts, dynamic hours and error state (RF-ADMIN-25-2, RF-ADMIN-25-4)', () => {
   assert.equal(
