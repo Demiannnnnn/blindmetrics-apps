@@ -44,7 +44,7 @@ adaptaciones por país:
 
 ### Resumen
 Los tres monolitos quedaron divididos sin cambiar comportamiento, DTOs, contratos ni nombres de comandos. Ningún test
-existente cambió sus aserciones; los 1.643 líneas de tests de `workers.rs` se movieron sin cambios a `workers/tests.rs`.
+existente cambió sus aserciones; las 1.643 líneas de tests de `workers.rs` se movieron sin cambios a `workers/tests.rs`.
 
 ### Archivos
 - `admin-client/src-tauri/src/commands/workers.rs` (3.293 líneas) → `commands/workers/`:
