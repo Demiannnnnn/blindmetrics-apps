@@ -27,10 +27,8 @@ import {
 import type { AttendanceState, TelemetryHealthResponse } from '../api/types';
 import { describeError, errorIs } from '../lib/errors';
 import { boardKpis } from '../lib/attendance';
-import {
-  TelemetryHealthAlerts,
-  resolveWorkerFromAlert,
-} from '../lib/telemetryHealth';
+import { resolveWorkerFromAlert } from '../lib/telemetryHealth';
+import { TelemetryHealthAlerts } from './TelemetryHealthAlerts';
 import { EmployeeCard } from './EmployeeCard';
 import { EnrollmentModal } from './EnrollmentModal';
 import { CreateWorkerModal } from './CreateWorkerModal';
