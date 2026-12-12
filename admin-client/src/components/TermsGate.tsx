@@ -3,6 +3,7 @@ import { ShieldCheck, AlertTriangle, FileText, CheckCircle2, LogOut } from 'luci
 import { legalAcceptTerms, legalDocuments, LegalDocumentsBundle } from '../api/tauri-bridge';
 import { describeError, errorIs } from '../lib/errors';
 import { MarkdownView } from './MarkdownView';
+import { RegulatoryNoticeBanner } from './RegulatoryNoticeBanner';
 
 interface TermsGateProps {
   onAccepted: () => void;
@@ -120,15 +121,8 @@ export const TermsGate: React.FC<TermsGateProps> = ({ onAccepted, onLogout }) =>
             </p>
           </div>
 
-          {/* DT Authorization warning box (marco-legal-cl.md §7 / LEG-07) */}
-          <div className="p-3.5 bg-warning-subtle border border-default rounded-card flex items-start gap-3 text-xs text-warning">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-warning mt-0.5" />
-            <div className="leading-relaxed">
-              <strong>Aviso legal:</strong> Telemetry está diseñado para cumplir los requisitos de la Resolución
-              Exenta N°38 de 2024 de la Dirección del Trabajo, pero <strong>aún no cuenta con la autorización</strong>{' '}
-              de ese Servicio. Mientras no la obtenga, no lo uses como tu único sistema de registro de asistencia.
-            </div>
-          </div>
+          {/* LEG-07 regulatory notice (marco-legal-cl.md §7) */}
+          <RegulatoryNoticeBanner />
 
           {errorMessage && (
             <div className="p-3 bg-danger-subtle border border-default rounded-control flex items-start gap-2 text-xs text-danger">

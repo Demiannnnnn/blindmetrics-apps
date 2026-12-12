@@ -1,5 +1,8 @@
 use std::path::Path;
 
+use telemetry_crypto_core::jurisdiction::cl::legal::{EMPLOYER_TERMS, PRIVACY_POLICY};
+use telemetry_crypto_core::legal::find_placeholders;
+
 /// Server the admin app is built for. It only talks to the owner's server, so the URL is fixed
 /// at compile time (from the `TELEMETRY_API_URL` environment variable or `admin-client/.env`)
 /// and never asked on the sign-in screen.
@@ -35,14 +38,17 @@ fn main() {
     println!("cargo:rustc-env={API_URL_KEY}={url}");
 
     // LEG-06: A release build fails if any legal document still contains unpopulated placeholders.
-    let legal_dir = Path::new(&manifest_dir).join("../../docs/md/legal");
-    let employer_terms = legal_dir.join("terminos-empleador.md");
-    let privacy_policy = legal_dir.join("politica-privacidad.md");
-    println!("cargo:rerun-if-changed={}", employer_terms.display());
-    println!("cargo:rerun-if-changed={}", privacy_policy.display());
+    let repo_root = Path::new(&manifest_dir).join("../..");
+    let legal_files = [
+        EMPLOYER_TERMS.path_from(&repo_root),
+        PRIVACY_POLICY.path_from(&repo_root),
+    ];
+    for file in &legal_files {
+        println!("cargo:rerun-if-changed={}", file.display());
+    }
 
     if release {
-        for file in [&employer_terms, &privacy_policy] {
+        for file in &legal_files {
             let content = match std::fs::read_to_string(file) {
                 Ok(content) => content,
                 Err(err) => panic!(
@@ -50,7 +56,7 @@ fn main() {
                     file.display()
                 ),
             };
-            let placeholders = telemetry_crypto_core::legal::find_placeholders(&content);
+            let placeholders = find_placeholders(&content);
             if !placeholders.is_empty() {
                 panic!(
                     "Release build blocked by unpopulated legal placeholders in {}: {:?}",

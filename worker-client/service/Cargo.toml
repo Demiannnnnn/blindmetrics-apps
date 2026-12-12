@@ -44,6 +44,10 @@ path = "src/main.rs"
 default = []
 live-api = []
 
+[build-dependencies]
+# LEG-06 placeholder rule and legal document manifest, shared with admin-client (PORT-05).
+telemetry-crypto-core = { path = "../../telemetry-crypto-core" }
+
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
 tempfile = "3"

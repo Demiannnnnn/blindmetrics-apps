@@ -8,6 +8,7 @@
 use crate::client::{get_api_client, AdminApiClient};
 use crate::commands::CommandError;
 use serde::{Deserialize, Serialize};
+use telemetry_crypto_core::jurisdiction::cl::legal::{EMPLOYER_TERMS, PRIVACY_POLICY};
 
 /// Embedded raw texts from docs/md/legal/ (LEG-04).
 pub const EMPLOYER_TERMS_TEXT: &str =
@@ -64,7 +65,7 @@ pub fn get_employer_terms_info() -> LegalDocumentInfo {
         .unwrap_or_else(|| "2026-10-11".to_string());
     let hash = telemetry_crypto_core::legal::document_hash(EMPLOYER_TERMS_TEXT);
     LegalDocumentInfo {
-        document: "EMPLOYER_TERMS".to_string(),
+        document: EMPLOYER_TERMS.id.to_string(),
         title: "Términos y condiciones del servicio — Empleador".to_string(),
         version,
         hash,
@@ -78,7 +79,7 @@ pub fn get_privacy_policy_info() -> LegalDocumentInfo {
         .unwrap_or_else(|| "2026-10-11".to_string());
     let hash = telemetry_crypto_core::legal::document_hash(PRIVACY_POLICY_TEXT);
     LegalDocumentInfo {
-        document: "PRIVACY_POLICY".to_string(),
+        document: PRIVACY_POLICY.id.to_string(),
         title: "Política de privacidad".to_string(),
         version,
         hash,
@@ -134,7 +135,7 @@ pub async fn legal_accept_terms_with_client(
     let privacy_info = get_privacy_policy_info();
 
     let payload = TermsAcceptancePayload {
-        document: "EMPLOYER_TERMS".to_string(),
+        document: EMPLOYER_TERMS.id.to_string(),
         version: terms_info.version,
         hash: terms_info.hash,
         privacy_version: privacy_info.version,
@@ -457,5 +458,20 @@ mod tests {
         // Excessively long URLs rejected (> 2048 chars)
         let long_url = format!("https://dt.gob.cl/{}", "a".repeat(2100));
         assert!(validate_external_url(&long_url).is_err());
+    }
+
+    #[test]
+    fn test_legal_embedded_texts_are_the_manifest_files() {
+        // build.rs checks the files of the manifest; they must be the texts this binary embeds.
+        let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for (spec, embedded) in [
+            (EMPLOYER_TERMS, EMPLOYER_TERMS_TEXT),
+            (PRIVACY_POLICY, PRIVACY_POLICY_TEXT),
+        ] {
+            let on_disk = std::fs::read_to_string(spec.path_from(&repo_root)).unwrap();
+            assert_eq!(on_disk, embedded, "{}", spec.file_name);
+        }
+        assert_eq!(get_employer_terms_info().document, "EMPLOYER_TERMS");
+        assert_eq!(get_privacy_policy_info().document, "PRIVACY_POLICY");
     }
 }

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { FileText, AlertTriangle, Eye, X } from 'lucide-react';
+import { FileText, Eye, X } from 'lucide-react';
 import { legalDocuments, legalStatus, LegalDocumentsBundle, LegalStatus } from '../api/tauri-bridge';
 import { MarkdownView } from './MarkdownView';
+import { RegulatoryNoticeBanner } from './RegulatoryNoticeBanner';
 
 export const LegalDocumentsPanel: React.FC = () => {
   const [bundle, setBundle] = useState<LegalDocumentsBundle | null>(null);
@@ -40,15 +41,8 @@ export const LegalDocumentsPanel: React.FC = () => {
         </div>
       </div>
 
-      {/* Notice LEG-07 */}
-      <div className="p-3 bg-warning-subtle border border-default rounded-card flex items-start gap-2.5 text-xs text-warning">
-        <AlertTriangle className="w-4 h-4 shrink-0 text-warning mt-0.5" />
-        <span className="leading-relaxed">
-          <strong>Aviso legal:</strong> Telemetry está diseñado para cumplir los requisitos de la Resolución
-          Exenta N°38 de 2024 de la Dirección del Trabajo, pero <strong>aún no cuenta con la autorización</strong>{' '}
-          de ese Servicio. Mientras no la obtenga, no lo uses como tu único sistema de registro de asistencia.
-        </span>
-      </div>
+      {/* LEG-07 regulatory notice (marco-legal-cl.md §7) */}
+      <RegulatoryNoticeBanner compact />
 
       {loading ? (
         <div className="py-6 flex items-center justify-center gap-2 text-xs text-muted">
