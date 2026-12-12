@@ -32,3 +32,7 @@ docs/informes/**/*.docx
 # Salida de cargo-mutants (TASK-QA-01)
 mutants.out/
 mutants.out.old/
+
+# StrykerJS (TASK-QA-01): informes y sandbox temporales; el resumen versionado vive en docs/md/mutation-baseline.md
+**/.stryker-tmp/
+/admin-client/reports/

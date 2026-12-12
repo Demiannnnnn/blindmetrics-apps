@@ -1,6 +1,6 @@
 # TASK-QA-01 — Mutation testing: ¿los tests detectan errores de verdad?
 
-**Estado:** ✅ (Rust; TypeScript pendiente) · **Depende de:** DOCOPS-01 · **Decisión del dueño:** 2026-11-27 · **Modelo:** código
+**Estado:** ✅ (Rust 2026-12-11; TypeScript de `admin-client` 2026-12-12; `worker-client` pendiente) · **Depende de:** DOCOPS-01 · **Decisión del dueño:** 2026-11-27 · **Modelo:** código
 
 ## Por qué
 Si el agente que implementa también escribe los tests, estos pueden validar lo que el código hace y no lo
@@ -58,3 +58,52 @@ falle; un mutante que sobrevive ("missed") es un hueco real en los tests.
   requiere visto bueno. Ambos quedan como tareas humanas en `task-pending-raysac`.
 - **Docs:** `docs/md/mutation-baseline.md` (nuevo) y `README.md`. `AGENTS.md` §11 e `informe-pruebas` son
   archivos protegidos: el texto propuesto está al final de `mutation-baseline.md` y quedó como tarea humana.
+
+**2026-12-12, rama `dev-agents/qa-01-ts` (parte TypeScript, `admin-client`).** El dueño aprobó el 2026-12-12
+agregar Stryker como devDependency de `admin-client`; `worker-client` sigue sin decisión.
+
+| Módulo (`admin-client/src/lib`) | Línea base | Final | Sobreviven |
+|---|---:|---:|---:|
+| `schedule.ts` | 33,1 % | **94,6 %** | 20 |
+| `errors.ts` | 52,8 % | **99,2 %** | 1 |
+| `vault.ts` | 70,5 % | **99,2 %** | 1 |
+| `subscription.ts` | 79,0 % | **99,0 %** | 1 |
+| `portalAccess.ts` | 86,7 % | 86,7 % | 17 |
+| `reports.ts` | 84,0 % | 84,0 % | 49 |
+| `telemetryHealth.ts` | 81,2 % | 81,2 % | 16 |
+| `attendance.ts` | 70,9 % | 70,9 % | 231 |
+| **Total (2044 mutantes)** | **66,8 %** | **83,6 %** | **336** |
+
+- **Herramienta:** `@stryker-mutator/core` 10.1.1 (devDependency), runner `command` con `node --test`, porque el
+  repositorio no usa vitest ni jest. Config `admin-client/stryker.config.mjs` (`incremental: true`,
+  `inPlace: true`, `mutate: src/lib/*.ts`, sin componentes React). `inPlace` es necesario porque varios tests
+  leen el catálogo Rust con rutas relativas que no existen en un sandbox; si una corrida se corta a medias,
+  `git checkout -- admin-client/src admin-client/test` deja todo como estaba. Una corrida completa toma unos
+  30 minutos con `--concurrency 4`. `employer.ts` y `rut.ts` son reexportaciones y no generan mutantes.
+- **Tests nuevos (39):** `admin-client/test/schedule-mutation.test.mjs` (24: validación de la jornada pactada,
+  grilla del editor, fechas y horas, desconexión, etiquetas del servidor) y
+  `admin-client/test/vault-subscription-errors-mutation.test.mjs` (15: Master Password, respaldo, huellas,
+  pantalla de bloqueo, URL del portal, banner de prueba y mensajes de error). Salen de ATT-11, CT art. 152
+  quáter J, RF-ADMIN-12-2, SEC-17, TASK-ADMIN-11 y RF-INT-02-2; ninguno cambia asserts existentes. Suite de
+  `admin-client`: 190 tests en verde; `npm run build` OK.
+- **Sobrevivientes de los módulos trabajados (23), todos equivalentes o inalcanzables:** anclas `^`/`$` de
+  regex cubiertas por otra validación, `.trim()`/`.slice(0, 10)` redundantes, el atajo `span === 0` (el cálculo
+  da 0 igual), la condición de colación con un extremo vacío (el intervalo inválido ya vale 0), el nombre
+  `Día n` dentro de `validateScheduleInput` (un día inválido sale antes por `continue`), `!v.valid || v.error`
+  (un resultado inválido siempre trae mensaje), `asError` con valores no objeto y el `|| []` de
+  `shortFingerprint` (nunca es null con texto no vacío).
+- **Bajo 80 %:** `attendance.ts` (70,9 %) no se trabajó en esta pasada para cuidar la cuota; queda para una
+  tarea técnica aparte. El total del alcance sí supera la meta.
+- **Lógica de producción:** sin cambios; no apareció un error real.
+- **Workflow:** `.github/workflows/mutation.yml` suma la opción `admin-client` (job `StrykerJS`, solo
+  `workflow_dispatch`, sube `admin-client/reports/mutation` como artefacto); `all` corre Rust y Stryker.
+- **npm audit:** producción 0 vulnerabilidades. En dependencias de desarrollo Stryker agrega 4 moderadas
+  (minimatch, qs, launch-editor y otra transitiva); las 2 altas que ya había (vite, source-map-js) no cambian.
+- **Docs protegidos (texto propuesto, lo aplica una persona):**
+  - `docs/md/mutation-baseline.md`, sección nueva "TypeScript (admin-client, StrykerJS)": la tabla de arriba,
+    fecha 2026-12-12, herramienta y versión, comando `cd admin-client && npx stryker run` y la lista de
+    sobrevivientes equivalentes de este Reporte.
+  - `AGENTS.md` §11, agregar: "Mutation testing TypeScript: `cd admin-client && npx stryker run` (unos 30 min;
+    corre en el lugar, no editar `src/lib` ni `test` mientras corre)."
+  - `informe-pruebas`, sección "Mutation testing": agregar la fila de `admin-client` con 66,8 % → 83,6 %
+    (2044 mutantes, 336 sobreviven).
