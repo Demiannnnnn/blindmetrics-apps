@@ -107,3 +107,29 @@ agregar Stryker como devDependency de `admin-client`; `worker-client` sigue sin 
     corre en el lugar, no editar `src/lib` ni `test` mientras corre)."
   - `informe-pruebas`, sección "Mutation testing": agregar la fila de `admin-client` con 66,8 % → 83,6 %
     (2044 mutantes, 336 sobreviven).
+
+**2026-12-12, rama `dev-agents/qa-01-attendance` (segunda pasada TypeScript, `attendance.ts`).** El dueño pidió
+subir `attendance.ts`, que quedó bajo 80 % en la pasada anterior.
+
+| Módulo (`admin-client/src/lib`) | Antes | Después | Sobreviven |
+|---|---:|---:|---:|
+| `attendance.ts` (795 mutantes) | 70,9 % | **91,3 %** | 69 |
+| **Total del alcance (2044 mutantes)** | 83,6 % | **91,5 %** | 174 |
+
+- **Tests nuevos (23):** `admin-client/test/attendance-mutation.test.mjs`. Cubren los formateadores R38 (fecha
+  ilegible, zona horaria inválida, día del servidor sin conversión), las etiquetas en español, el formulario de
+  corrección (largo del motivo tras recortar, marca original en MODIFY, zona horaria del trabajador, la corrección
+  solo favorece al trabajador y el empate se permite), los errores del servidor, la hora del equipo, el formulario
+  de ausencia y `zonedLocalToUtcIso` (fecha u hora vacías, formatos anclados, cada parte fuera de rango, fechas
+  imposibles, cambios de horario de Chile y zona horaria recortada). Salen de R38 arts. 8, 27.1, 28 g y 39 a 41,
+  api-contract §9 v3.1 y RF-ADMIN-15-5, 17, 18-3/4 y 21-1. Suite de `admin-client`: 213 tests en verde;
+  `npm run build` OK.
+- **Sobrevivientes (69), equivalentes o inalcanzables:** los 24 cambios aritméticos en los puntos de muestreo de
+  `zonedLocalToUtcIso` (los demás puntos ya traen los dos desfases de Chile), las condiciones parciales de
+  `matchesZoned` y del rango (`h < 0`, `min < 0` y `s < 0` no pasan la regex), los `?? ''` de
+  `getDateStringInTimezone`, el atajo `typeof === 'string'` antes de `new Date`, la caché de formateadores, el
+  desempate por índice del orden de alertas (el `sort` de V8 ya es estable) y la regex final sin `$`.
+- **Lógica de producción:** sin cambios; no apareció un error real.
+- **Docs protegidos (texto propuesto):** en `docs/md/mutation-baseline.md`, la fila de `attendance.ts` pasa a
+  70,9 % → 91,3 % y el total de `admin-client` a 66,8 % → 91,5 % (2044 mutantes, 174 sobreviven); lo mismo en la
+  sección "Mutation testing" de `informe-pruebas`.
