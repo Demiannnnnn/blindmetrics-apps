@@ -1,6 +1,6 @@
 # TASK-PORT-06 — Descomponer monolitos de `admin-client` (`workers.rs`, `tauri-bridge.ts`, `telemetryHealth.ts`)
 
-**Estado:** ⬜ pendiente · **Prioridad:** P2 · **Depende de:** PORT-02, PORT-03 · **Esfuerzo:** M
+**Estado:** ✅ terminada · **Prioridad:** P2 · **Depende de:** PORT-02, PORT-03 · **Esfuerzo:** M
 
 ## Contexto
 Auditoría: [`docs/md/portabilidad-auditoria.md`](../../docs/md/portabilidad-auditoria.md) §4. Los archivos más
@@ -41,4 +41,44 @@ adaptaciones por país:
   `cargo test --workspace`, `cd admin-client && npm run build && npm test`.
 
 ## Reporte
-_(lo completa el implementador)_
+
+### Resumen
+Los tres monolitos quedaron divididos sin cambiar comportamiento, DTOs, contratos ni nombres de comandos. Ningún test
+existente cambió sus aserciones; los 1.643 líneas de tests de `workers.rs` se movieron sin cambios a `workers/tests.rs`.
+
+### Archivos
+- `admin-client/src-tauri/src/commands/workers.rs` (3.293 líneas) → `commands/workers/`:
+  `mod.rs` (353: comandos CRUD, estado, telemetría, consentimiento y re-exports), `types.rs` (400: DTOs y enums),
+  `validation.rs` (431: validadores de campos, formularios y consultas), `schedule.rs` (198: jornada pactada y su
+  comando), `enrollment.rs` (144: verificación del paquete v2 y regeneración del código), `portal.rs` (50: acceso al
+  portal de ex-trabajadores), `health.rs` (118: salud de telemetría) y `tests.rs`. `mod.rs` re-exporta todo con
+  `pub use`, así que `main.rs`, `reports.rs` y `live_api_tests.rs` no cambiaron. Los ítems privados que se usan entre
+  submódulos pasaron a `pub(super)` (siguen fuera de la API pública del crate).
+- `admin-client/src/api/tauri-bridge.ts` (1.569 líneas) → punto de entrada de 15 líneas que re-exporta
+  `src/api/bridge/{common,auth,telemetry,workers,vault,legal,employer,attendance,reports}.ts` (el mayor, `workers.ts`,
+  389 líneas). `demo.ts` (datos de demostración) e `internal.ts` (`requireTauri` y la sesión en memoria, antes
+  `let currentSession`, ahora `session.current`) no se re-exportan. Ningún componente cambió sus imports.
+- `admin-client/src/lib/telemetryHealth.ts` queda solo con funciones puras (sin `react` ni `lucide-react`); el
+  componente pasó a `src/components/TelemetryHealthAlerts.ts`. Se llama `.ts` y no `.tsx` porque ya estaba escrito con
+  `React.createElement` y `node --test` no carga `.tsx`. `Dashboard.tsx` y `test/telemetry-health.test.mjs` solo
+  cambiaron la ruta del import.
+
+### Verificación
+| Comando | Resultado | Detalle |
+|:--|:--:|:--|
+| `cargo fmt --all --check` | ✅ | |
+| `cargo clippy --workspace --all-targets -- -D warnings` | ✅ | local, con las bibliotecas de sistema del CI |
+| `cargo test --workspace` | ✅ | admin-client-core 180 tests, igual que antes; resto del workspace en verde |
+| `cd admin-client && npm run build && npm test` | ✅ | `tsc` + Vite; 148/148 tests |
+| `VITE_DEMO_MODE` fuera del build de producción | ✅ | `dist/` no contiene los datos de demostración |
+
+### Documentación (archivos protegidos, texto propuesto)
+`docs/check-drift.sh` marca `docs/informes/informe-tecnico/`, `.ai-context/architecture.md` y
+`docs/md/admin-app-spec.md`. Son de solo lectura para implementadores (§6); texto propuesto para el orquestador:
+- `.ai-context/architecture.md`, fila "IPC bridge": "`admin-client/src/api/tauri-bridge.ts` (punto de entrada; el
+  código vive en `src/api/bridge/*.ts` por dominio, PORT-06)".
+- `docs/informes/informe-tecnico/informe-tecnico.tex`: "Desde PORT-06, los comandos de trabajadores viven en
+  `commands/workers/` (tipos, validación, jornada, enrolamiento, portal y salud de telemetría) y el puente IPC en
+  `src/api/bridge/`, re-exportado desde `tauri-bridge.ts`; el componente de alertas de salud de telemetría pasó a
+  `src/components/TelemetryHealthAlerts.ts`."
+- `docs/md/portabilidad-auditoria.md` §4 y §5: marcar PORT-06 como hecha.
